@@ -1,0 +1,35 @@
+---
+// One frame of the film, in the cut that fits the window: wide, or upright for phones.
+import { PORTRAIT, still } from '../lib/film';
+interface Props {
+  name: string;
+  class?: string;
+  eager?: boolean;
+  /** Another frame to show instead when the visitor has asked for less motion. */
+  calm?: string;
+}
+const { name, class: className = 'film__still', eager = false, calm } = Astro.props;
+const loading = eager ? 'eager' : 'lazy';
+const CALM = '(prefers-reduced-motion: reduce)';
+---
+
+<picture class={className}>
+  {
+    calm && (
+      <>
+        <source media={`${CALM} and ${PORTRAIT}`} srcset={still(calm, 'phone')} />
+        <source media={CALM} srcset={still(calm, 'desk')} />
+      </>
+    )
+  }
+  <source media={PORTRAIT} srcset={still(name, 'phone')} width="810" height="1440" />
+  <img
+    src={still(name, 'desk')}
+    width="1920"
+    height="1080"
+    alt=""
+    decoding="async"
+    loading={loading}
+    fetchpriority={eager ? 'high' : undefined}
+  />
+</picture>

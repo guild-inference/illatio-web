@@ -1,0 +1,96 @@
+/* The home page without its film: no JavaScript, or a window too short for copy over a picture (a phone on its side, a
+   page zoomed to 200%). The same sections in the same order, scrolling past as an ordinary page with stills. */
+.film__world,
+[data-sc-spacer] {
+  display: none !important;
+}
+.film__copy {
+  position: static;
+  height: auto;
+}
+.beat[class] {
+  position: relative;
+  inset: auto;
+  display: grid;
+  align-content: start;
+  padding: clamp(3.5rem, 14vh, 8rem) var(--sc-gutter);
+  background: var(--sc-canvas);
+  --column: 40rem;
+}
+.beat::before {
+  display: none;
+}
+/* Two paper sections in a row are one sheet: no hairline of the dark page between them. */
+.beat.theme-light + .beat.theme-light {
+  margin-top: -1px;
+}
+[data-sc-copy] {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+.beat .beat__still {
+  display: block;
+  width: 100%;
+  max-width: 60rem;
+}
+/* The shape is given here, not by the picture: when a phone is turned the other cut takes a moment to arrive, and the page
+   must not shift by then. */
+.beat__still > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--sc-r-sm);
+}
+@media (max-aspect-ratio: 9/10) {
+  .beat__still > img {
+    aspect-ratio: 9 / 16;
+  }
+}
+.peak__beats > p {
+  grid-area: auto;
+  margin-bottom: var(--sc-3);
+}
+.peak__chip,
+.guild__map,
+.tiers,
+.tier {
+  position: static;
+  width: 100%;
+  height: auto;
+}
+.beat > :is(.peak__chip, .guild__map) {
+  visibility: visible;
+  display: grid;
+  gap: var(--sc-5);
+  max-width: 60rem;
+}
+.tiers {
+  --gap: 3px;
+  display: grid;
+  gap: var(--sc-5);
+}
+.tiers,
+.guild__map {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tier {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: start; /* Stretched to the height of a name, the square cells would grow wider than their column. */
+  gap: var(--sc-4);
+  max-width: 38rem;
+}
+.tier .field {
+  display: grid;
+}
+.tiers .tier .tier__name {
+  position: static;
+  padding: 0;
+  border: 0;
+  width: auto;
+  max-width: none;
+  line-height: 1.3;
+}

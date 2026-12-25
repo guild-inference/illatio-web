@@ -1,16 +1,33 @@
 ---
 import Stage from '../layouts/Stage.astro';
 import ExpertField from '../components/ExpertField.astro';
+import FilmStill from '../components/FilmStill.astro';
 import '../styles/home.css';
+import flat from '../styles/home-flat.css?url';
+import display from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
+import geometry from '../assets/film/geometry.json';
+import { PLAIN, clip } from '../lib/film';
+import { LEGS, LIGHT, TRACK, between, startOf } from '../lib/legs';
 import { link } from '../lib/links';
 import { route } from '../scripts/router';
+
 const sentence = ['Make', 'more', 'of', 'the', 'hardware', 'we', 'have.'];
-// The example split drawn in the Guild section, in whole layers of the block (64 experts each).
+const last = sentence[sentence.length - 1];
+// The example split shown in the Guild section, in parts of the layer's 512 experts.
 const tiers = [
   { name: 'GPU memory', from: 0, experts: 64 },
   { name: 'System RAM', from: 64, experts: 192 },
-  { name: 'Mapped files', from: 256, experts: 256 },
-];
+  { name: 'Mapped files', where: ', on the SSD', from: 256, experts: 256 },
+] as const;
+/** Where a part is in the film's frame, wide and upright, so that its name can stand on it. */
+const spot = (part: (typeof tiers)[number]['name']) => {
+  const [wide, tall] = [geometry.desk.parts[part], geometry.phone.parts[part]];
+  const share = (x: number) => `${(x * 100).toFixed(2)}%`;
+  return `--x:${share(wide[0])};--y:${share(wide[1])};--px:${share(tall[0])};--py:${share(tall[1])}`;
+};
+// Where each piece of copy is on screen, in viewport heights of scroll from the start of the film.
+const [chip, places, home, morning] = (['chip', 'places', 'home', 'morning'] as const).map(startOf);
+const [dark, lastWord] = [chip + LIGHT.dark, chip + LIGHT.words[sentence.length - 1]];
 ---
 
 <Stage
@@ -21,24 +38,45 @@ const tiers = [
 >
   <main id="main" class="poster" data-poster>
     {
-      /* One block of 512 experts runs through these four sections. The track gives scrollcraft's progress for
-         the whole flight; the view is the sticky window the block is drawn in. Each slot holds the 2D field,
-         which is what shows without JavaScript, without WebGL and with reduced motion. */
+      /* One film runs behind the whole page: a desk at night, the PC on it opened up, morning. scrollcraft scrubs it
+         and cues the copy over it. Without JavaScript, or on a screen too short for it, home-flat.css turns the same
+         copy into an ordinary page with stills. With reduced motion the stills cross-fade and nothing moves. */
     }
-    <div class="flight" data-flight>
-      <div class="flight__track" data-sc-act="flow" data-flight-track aria-hidden="true">
-        <div class="flight__view" data-flight-view></div>
+    <link rel="preload" as="font" type="font/woff2" href={display} crossorigin />
+    <link rel="stylesheet" href={flat} media={`print, ${PLAIN}`} data-plain />
+    <noscript><link rel="stylesheet" href={flat} /></noscript>
+    <div class="film" data-film data-sc-mode="worldflight" data-sc-seam="0.06">
+      <div class="film__world" data-sc-world aria-hidden="true">
+        {
+          LEGS.map(({ name, weight, calm, poster }) => (
+            <div class="film__leg" data-leg={name} data-sc-segment data-sc-w={weight}>
+              {/* The engine zooms a leg's poster until its clip has loaded. Ours match their clips, so it gets this. */}
+              <span data-sc-poster />
+              <FilmStill name={poster} calm={calm} eager={name === 'desk'} />
+              {name === 'chip' ? (
+                <canvas data-chip />
+              ) : (
+                <video
+                  muted
+                  playsinline
+                  preload="none"
+                  tabindex="-1"
+                  data-sc-src={clip(name, 'desk')}
+                  data-sc-src-mobile={clip(name, 'phone')}
+                />
+              )}
+            </div>
+          ))
+        }
       </div>
 
-      <section class="hero" data-sc-act="pin" data-sc-span="1.35">
-        <div class="hero__stage" data-sc-stage>
-          <h1 class="hero__title">
-            <span class="hero__line">Intelligence,</span>
-            <span class="hero__line">within reach<span class="hot">.</span></span>
+      <div class="film__copy" data-sc-world-copy>
+        <section class="beat hero" data-sc-copy data-sc-window={between(0, 1.05, 0, 0.45)}>
+          <h1 class="lockup">
+            <span>Intelligence,</span>
+            <span>within reach<span class="hot">.</span></span>
           </h1>
-          <div class="slot hero__slot" data-slot="hero">
-            <ExpertField id="hero-field" on={route('intelligence')} />
-          </div>
+          <FilmStill name="desk" class="beat__still" />
           <div class="hero__foot">
             <p class="hero__sub">
               Open inference systems and efficient-model research, built around the hardware people
@@ -46,56 +84,60 @@ const tiers = [
             </p>
             <a class="cta" href={link('guild')}>Meet Guild</a>
           </div>
-          <p class="hero__caption" data-sc-cue="-1 1 0 0.1">
-            Each cell is one expert. Qwen3.8 sends every word to 10 of its 512.
-          </p>
-        </div>
-      </section>
+        </section>
 
-      <section class="quiet" data-sc-act="flow">
-        <div class="quiet__text" data-sc-in data-sc-stagger="70">
+        <section
+          class="beat quiet"
+          data-sc-copy
+          data-sc-window={between(1.25, startOf('card') + 0.05, 0.3, 0.15)}
+        >
           <p class="quiet__lede">
             Useful intelligence should not depend on owning the newest accelerator.
           </p>
-          <p>
+          <p class="beat__text">
             Mixture-of-Experts models hold a great many parameters but use a small share of them for
             each word. That share is where ordinary hardware gets its chance: a graphics card,
-            system RAM and a CPU, working on the same model.
+            system RAM and a&nbsp;CPU, working on the same model.
           </p>
-        </div>
-      </section>
+          <FilmStill name="card" class="beat__still" />
+        </section>
 
-      <section
-        id="sparse"
-        class="peak"
-        data-sc-act="pin"
-        data-sc-span="3.3"
-        aria-labelledby="peak-title"
-      >
-        <div class="peak__stage" data-sc-stage data-peak-stage>
+        <section
+          id="sparse"
+          class="beat peak"
+          data-peak
+          data-sc-copy
+          data-sc-window={between(chip + 0.02, places + 0.1, 0.15, 0.2)}
+          aria-labelledby="peak-title"
+        >
           <div class="peak__head">
-            <h2 id="peak-title" class="peak__title">Ten of 512.</h2>
-            <!-- One beat is legible at a time: each fades out before the next fades in. -->
+            <h2 id="peak-title" class="word">Ten of 512.</h2>
+            {/* One beat is legible at a time: each fades out before the next fades in. */}
             <div class="peak__beats" data-noscript-unstack>
-              <p data-sc-cue="0 0.17 0 0.18">
-                A dense model wakes every one of these for every word.
+              <p data-sc-copy data-sc-window={between(chip + 0.1, dark - 0.05, 0.15, 0.1)}>
+                Each cell is one expert. A dense model wakes every one of them for every word.
               </p>
-              <p data-sc-cue="0.17 0.83 0.06 0.06">
+              <p data-sc-copy data-sc-window={between(dark, lastWord + 0.15, 0.1, 0.1)}>
                 Qwen3.8 has 512 experts in each layer and sends each word to ten of them, plus one
                 shared expert.
               </p>
-              <p data-sc-cue="0.83 2 0.025 0.3">
-                Ten at a time is work a graphics card, system RAM and a CPU can share. That is the
-                idea Guild is built on. <a href={link('guild')}>The engine page</a> shows it with measured
-                numbers.
+              <p data-sc-copy data-sc-window={between(lastWord + 0.15, places + 0.1, 0.1, 0.2)}>
+                Ten at a time is work a graphics card, system RAM and a&nbsp;CPU can share. That is
+                the idea Guild is built on. <a href={link('guild')}>The engine page</a> shows it with
+                measured numbers.
               </p>
             </div>
           </div>
-          <div class="slot peak__slot" data-slot="peak">
+          <div class="peak__chip">
+            <FilmStill name="chip" class="beat__still" />
             <ExpertField id="peak-field" on={route(sentence[0])} />
           </div>
-          <!-- Gone before the stage slides away, so it never crosses the block. -->
-          <div class="peak__panel" data-sc-cue="-1 1 0 0.025">
+          {/* The panel comes when all the light is out, with the first word. */}
+          <div
+            class="peak__panel"
+            data-sc-copy
+            data-sc-window={between(dark, places + 0.1, 0.15, 0)}
+          >
             <p class="peak__tokens" aria-hidden="true">
               {
                 sentence.map((w, i) => (
@@ -106,7 +148,7 @@ const tiers = [
               }
             </p>
             <p class="peak__count" aria-hidden="true" data-noscript-hide>
-              <span data-touched>0</span> of 512 experts touched
+              <span data-now>10</span> for this word, <span data-touched>10</span> of 512 so far
             </p>
             <form class="peak__try" data-try data-noscript-hide>
               <label for="route-word">Route your own word</label>
@@ -121,20 +163,23 @@ const tiers = [
                 placeholder="type a word"
                 aria-describedby="route-note"
               />
-              <p id="route-result" class="peak__result" role="status"></p>
             </form>
             <p class="peak__note" id="route-note">
-              <span class="peak__shared" aria-hidden="true"><i></i> shared expert, always on</span>
-              Cells are chosen by hashing each word: an illustration of the ratio, not a trained router.
+              Cells are chosen by hashing each word: an illustration of the ratio, not a trained
+              router.
             </p>
+            <p id="route-result" class="peak__result" role="status" data-noscript-hide></p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section class="guild" data-sc-act="pin" data-sc-span="1.9" aria-labelledby="guild-title">
-        <div class="guild__stage" data-sc-stage>
+        <section
+          class="beat guild"
+          data-sc-copy
+          data-sc-window={between(places + 0.75, places + 2.0, 0.25)}
+          aria-labelledby="guild-title"
+        >
           <h2 id="guild-title" class="word">Guild</h2>
-          <div class="prop__text sc-stack" data-sc-in data-sc-stagger="60">
+          <div class="beat__text sc-stack">
             <p class="prop__status">Guild Engine. Open source, MIT. Available today.</p>
             <p>
               A native inference engine for Mixture-of-Experts models. It plans where every expert
@@ -143,94 +188,129 @@ const tiers = [
             <a class="prop__link" href={link('guild')}
               >Meet Guild <span aria-hidden="true">↗</span></a
             >
+            <p class="guild__note">
+              The ten lit cells are chosen by hash. The split is an example: Guild plans it for the
+              machine it&nbsp;finds.
+            </p>
           </div>
-          <figure class="guild__map">
-            <ol class="slot tiers" data-slot="guild">
+          <div class="guild__map">
+            <FilmStill name="three" class="beat__still" />
+            {/* The names come once the parts have stopped moving. */}
+            <ol
+              class="tiers"
+              data-sc-copy
+              data-sc-window={between(places + 1.2, places + 2.0, 0.15, 0.2)}
+            >
               {
                 tiers.map((t) => (
-                  <li data-tier>
-                    <span class="tiers__name">{t.name}</span>
-                    <ExpertField count={t.experts} from={t.from} on={route(sentence[6])} />
+                  <li class="tier" style={spot(t.name)}>
+                    <span class="tier__name">{`${t.name}${'where' in t ? t.where : ''}`}</span>
+                    <ExpertField count={t.experts} from={t.from} on={route(last)} />
                   </li>
                 ))
               }
             </ol>
-            <figcaption>An example split. Guild plans it for the machine it finds.</figcaption>
-          </figure>
-        </div>
-      </section>
+          </div>
+        </section>
+
+        <section
+          class="beat labs-prop"
+          data-sc-copy
+          data-sc-window={between(home + 0.8, home + 1.85, 0.25, 0.2)}
+          aria-labelledby="labs-title"
+        >
+          <h2 id="labs-title" class="word">Labs</h2>
+          <div class="beat__text sc-stack">
+            <p class="prop__status">
+              Guild Labs. Research. Apprentice, Journeyman and Magistrate: ternary models in
+              progress, no&nbsp;results&nbsp;yet.
+            </p>
+            <p>
+              Questions about efficient models: sparse architectures, ternary weights, and what
+              changes when the model is designed for the machine that runs&nbsp;it.
+            </p>
+            <a class="prop__link" href={link('labs')}
+              >Read the Labs notes <span aria-hidden="true">↗</span></a
+            >
+          </div>
+          <section id="illatio" class="illatio beat__text" aria-labelledby="illatio-title">
+            <h2 id="illatio-title">Illatio</h2>
+            <p>A hosted version of Guild. Parked while we focus on the engine and research.</p>
+          </section>
+        </section>
+
+        <section
+          class="beat rules theme-light"
+          data-sc-copy
+          data-sc-window={between(morning + 0.35, morning + 1.25, 0.2, 0.15)}
+          aria-labelledby="rules-title"
+        >
+          <h2 id="rules-title" class="visually-hidden">How we work</h2>
+          <div class="rule">
+            <h3 class="rule__big">Measured, not claimed.</h3>
+            <p class="beat__text">
+              A benchmark names its model, quantization, hardware, context and decoding
+              configuration, or it&nbsp;is not published.
+            </p>
+          </div>
+          <div class="rule">
+            <h3 class="rule__big">Open by design.</h3>
+            <p class="beat__text">
+              Guild Core is open source under MIT. Its documentation is pinned to the exact commit
+              it describes.
+            </p>
+          </div>
+        </section>
+
+        <section
+          class="beat close theme-light"
+          id="start"
+          data-sc-copy
+          data-sc-window={between(morning + 1.25, TRACK, 0.18, 0)}
+          aria-labelledby="start-title"
+        >
+          <h2 id="start-title" class="lockup">
+            <span>The machine</span>
+            <span>you have<span class="hot">.</span></span>
+          </h2>
+          <p class="beat__text">
+            One graphics card, plenty of system RAM and a&nbsp;CPU are a starting point, not a
+            limitation. Start with what exists today: an engine you can read, build and run on your
+            own machine.
+          </p>
+          <a class="cta" href={link('guild')}>Meet Guild</a>
+          <p class="close__links">
+            Read the <a href={link('docs')}>documentation</a>, browse <a href={link('models')}
+              >models</a
+            >, or follow the <a href="https://github.com/guild-inference">source on GitHub</a>.
+          </p>
+          <FilmStill name="end" class="beat__still" />
+        </section>
+      </div>
+
+      {
+        /* The engine sets this height again, in pixels. Until then it keeps the strip and the footer below the film. */
+      }
+      <div data-sc-spacer style={`height:${(TRACK + 1) * 100}svh`}></div>
     </div>
 
-    <section class="labs-prop row" aria-labelledby="labs-title">
-      <h2 id="labs-title" class="word">Labs</h2>
-      <div class="prop__text sc-stack" data-sc-in data-sc-stagger="60">
-        <p class="prop__status">
-          Guild Labs. Research. Apprentice, Journeyman and Magistrate: ternary models in progress,
-          no results yet.
-        </p>
-        <p>
-          Questions about efficient models: sparse architectures, ternary weights, and what changes
-          when the model is designed for the machine that runs it.
-        </p>
-        <a class="prop__link" href={link('labs')}
-          >Read the Labs notes <span aria-hidden="true">↗</span></a
-        >
-      </div>
-    </section>
-
-    <section id="illatio" class="illatio" aria-labelledby="illatio-title">
-      <div class="row" data-sc-in>
-        <h2 id="illatio-title">Illatio</h2>
-        <p>Illatio, a hosted version of Guild. Parked while we focus on the engine and research.</p>
-      </div>
-    </section>
-
-    <section class="rules" aria-labelledby="rules-title">
-      <h2 id="rules-title" class="visually-hidden">How we work</h2>
-      <div class="rule row" data-sc-in>
-        <h3 class="rule__big">Measured, not claimed.</h3>
-        <p class="rule__small">
-          A benchmark names its model, quantization, hardware, context and decoding configuration,
-          or it is not published.
-        </p>
-      </div>
-      <div class="rule row" data-sc-in>
-        <h3 class="rule__big">Open by design.</h3>
-        <p class="rule__small">
-          Guild Core is open source under MIT. Its documentation is pinned to the exact commit it
-          describes.
-        </p>
-      </div>
-      <div class="rule row" data-sc-in>
-        <h3 class="rule__big">The machine you have.</h3>
-        <p class="rule__small">
-          One graphics card, plenty of system RAM and a CPU are a starting point, not a limitation.
-        </p>
-      </div>
-    </section>
-
-    <section class="close theme-light" id="start" data-sc-act="flow" aria-labelledby="start-title">
-      <div class="close__view" data-close-view></div>
-      <div class="close__text">
-        <h2 id="start-title" class="close__lede">
-          Start with what exists today: an engine you can read, build and run on your own machine.
-        </h2>
-        <a class="cta" href={link('guild')}>Meet Guild</a>
-        <p class="close__links">
-          Read the <a href={link('docs')}>documentation</a>, browse <a href={link('models')}
-            >models</a
-          >, or follow the <a href="https://github.com/guild-inference">source on GitHub</a>.
-        </p>
-      </div>
-      <figure class="trace" data-noscript-hide>
-        <div class="slot" data-slot="close"><ExpertField id="trace-field" /></div>
-        <figcaption>
-          Your trace: <span data-trace-count>0</span> of 512 experts touched by the headline, the sentence
-          and any word you typed. Chosen by hash, not by a trained router.
-        </figcaption>
-      </figure>
-    </section>
+    {/* Only for somebody who has typed a word: home.ts shows it then. */}
+    <figure class="trace" data-trace hidden>
+      <ExpertField id="trace-field" />
+      <figcaption>
+        Your trace: <span data-trace-count>0</span> of 512 experts touched by “{sentence.join(' ')}”
+        and the words you typed. Chosen by hash, not by a trained router.
+      </figcaption>
+    </figure>
   </main>
+  <script is:inline>
+    // If the scripts never arrive there is no film: show the ordinary page instead of a still one.
+    addEventListener('load', () => {
+      if (document.documentElement.classList.contains('sc-ready')) return;
+      document.querySelector('[data-plain]').media = 'all';
+      for (const el of document.querySelectorAll('[data-noscript-hide]')) el.hidden = true;
+    });
+  </script>
   <script>
     import '../scripts/home';
   </script>

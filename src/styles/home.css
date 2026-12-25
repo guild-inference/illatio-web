@@ -1,19 +1,21 @@
-/* illatio.dev: a typographic poster around one object. Type on the left, the block of 512 experts on the right. */
+/* illatio.dev: one film runs behind the whole page, and the copy is laid over the quiet side of the frame. */
 /* Neutrals come from the shared tokens in base.css; this site sets only its accent. */
 .site-illatio {
-  --sc-accent: #ff6a1f;
-  --sc-accent-ink: #120a05;
+  --signal: #ff6a1f;
+  --signal-ink: #120a05;
+  --sc-accent: var(--signal);
+  --sc-accent-ink: var(--signal-ink);
   --hot: var(--sc-accent);
   --dim: color-mix(in oklab, var(--sc-ink) 8%, transparent);
-  /* Every section, the shared nav and the shared footer start on one left edge, at any width. */
+  /* The copy, the shared nav and the shared footer start on one left edge, at any width. */
   --sc-maxw: 100%;
   --sc-gutter: max(clamp(1.25rem, 5vw, 5.5rem), calc((100vw - 100rem) / 2));
-  /* The shared top nav's real height, so the first screen ends at the fold. */
+  /* The shared top nav's real height: it covers the top of the first screen. */
   --nav: 3.45rem;
-  /* Three steps of display type. The headline is the first; nothing but the block is bigger. */
-  --display-1: clamp(3.6rem, 0.8rem + 10.4vw, 13.5rem);
-  --display-2: clamp(2.9rem, 1rem + 5.3vw, 7rem);
-  --display-3: clamp(2.1rem, 1.2rem + 2.7vw, 4rem);
+  /* Three steps of display type. */
+  --display-1: clamp(3.2rem, 1rem + min(6.4vw, 10.6vh), 9.6rem);
+  --display-2: clamp(2.9rem, 0.9rem + min(4.6vw, 8vh), 6.6rem);
+  --display-3: clamp(2rem, 0.9rem + min(2.5vw, 4.4vh), 3.7rem);
 }
 @media (max-width: 640px) {
   .site-illatio {
@@ -30,22 +32,182 @@
 .poster h2,
 .poster h3,
 .quiet__lede {
+  margin: 0;
   font-family: var(--sc-font-display);
   font-weight: 800;
   font-stretch: 78%;
   letter-spacing: -0.038em;
   word-spacing: 0.06em;
 }
-.poster h1,
-.poster h2,
-.poster h3 {
-  margin: 0;
-}
 .hot {
   color: var(--hot);
 }
+.word {
+  font-size: var(--display-2);
+  line-height: 0.88;
+}
+/* The first and the last words of the page, in the same place and at the same size. */
+.beat > .lockup {
+  max-width: none;
+  font-size: var(--display-1);
+  line-height: 0.86;
+}
+.lockup > span {
+  display: block;
+}
+/* A letter with a straight stem starts further in than the text below it. */
+.hero .lockup > span:first-child,
+#labs-title {
+  margin-left: -0.05em;
+}
+/* The first picture runs up to the edge of the window, behind the shared nav. */
+.site-illatio .gnav {
+  border-bottom-color: transparent;
+  background: transparent;
+}
+
+/* ----------------------------------------------------------------- film -- */
+/* The engine's style sheet scrolls smoothly. After a reload the browser would then travel back to where the reader was,
+   through the whole film. */
+:root {
+  scroll-behavior: auto;
+}
+/* The engine writes these on the film with every step of the scroll. Only stage.ts reads them, so nothing inside the film
+   has to be styled again because of them. */
+@property --sc-seg {
+  syntax: '*';
+  inherits: false;
+}
+@property --sc-segp {
+  syntax: '*';
+  inherits: false;
+}
+.film__world {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh; /* The picture must not jump when a phone's address bar slides away. */
+  z-index: var(--sc-z-stage);
+  overflow: clip;
+  background: var(--sc-canvas);
+}
+.film__leg {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.film__leg:first-child {
+  opacity: 1;
+}
+/* stage.ts moves the focus: which side of the frame a narrower window crops. */
+.film__world :is(img, video, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: var(--focus, 50%) 50%;
+}
+/* A still stays under its clip: whenever the clip has no frame to show, the picture is still there. */
+/* The canvas that lights the chip's cells covers the still once its pictures are in. */
+.film__world [data-chip] {
+  visibility: hidden;
+}
+/* When the 2D field stands in for the chip, the chip steps back behind it. */
+.poster:not(.is-lit) [data-leg='chip'] img {
+  filter: brightness(0.5);
+}
+.is-lit [data-lit] [data-chip] {
+  visibility: inherit;
+}
+[data-leg='chip'] {
+  transform: scale(var(--zoom, 1));
+  transform-origin: 62% 50%;
+}
+
+.film__copy {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100svh;
+  z-index: var(--sc-z-copy);
+  pointer-events: none;
+}
+.beat {
+  --column: min(33rem, 41vw);
+  --veil: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--sc-canvas) var(--shade, 40%), transparent) 0%,
+    color-mix(in oklab, var(--sc-canvas) calc(var(--shade, 40%) * 0.8), transparent)
+      calc(var(--reach, 58%) * 0.45),
+    transparent var(--reach, 58%)
+  );
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: var(--sc-5);
+  padding: 6vh var(--sc-gutter);
+}
+.beat > * {
+  max-width: var(--column);
+}
+/* Each piece of copy brings its own shade, on the side it stands on and no further. */
+.beat::before {
+  content: '';
+  position: absolute;
+  inset: -6vh 0 calc(-6vh - (100lvh - 100svh)); /* Also behind a phone's address bar, for when it slides away. */
+  z-index: -1;
+  max-width: none;
+  background: var(--veil);
+}
+.beat__still {
+  display: none;
+}
+.beat__text {
+  max-width: min(25rem, var(--column));
+  margin: 0;
+  color: color-mix(in oklab, var(--sc-ink) 82%, var(--sc-canvas));
+  text-wrap: pretty;
+}
+.beat__text > * {
+  margin-block: 0;
+}
+.beat__text > * + * {
+  margin-top: var(--sc-4);
+}
+.prop__status {
+  color: var(--sc-ink);
+  font-weight: 600;
+}
+.prop__link {
+  display: inline-block;
+  padding-block: var(--sc-1);
+  color: var(--hot);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--hot) 45%, transparent);
+}
+.prop__link:hover {
+  text-decoration-color: currentColor;
+}
+.site-illatio .gfoot {
+  position: relative;
+  z-index: var(--sc-z-chrome);
+  background: var(--sc-canvas);
+}
+
+/* Until the engine is up only the first screen is there. If it never arrives, show everything as a plain page. */
+html:not(.sc-ready) .hero {
+  opacity: 1;
+}
+/* The stills of the scenes to come wait for the engine. They all lie inside the window, so lazy loading does not hold them. */
+html:not(.sc-ready) .film__leg:not(:first-child) {
+  display: none;
+}
 
 /* ---------------------------------------------------------------- field -- */
+/* The 2D picture of the layer: with reduced motion, without WebGL and without JavaScript it stands in for the chip. */
 .field {
   display: grid;
   grid-template-columns: repeat(var(--cols, 32), 1fr);
@@ -65,102 +227,38 @@
   box-shadow: 0 0 0 1.5px var(--hot);
 }
 .field > i.is-heat.h1 {
-  background: color-mix(in oklab, var(--hot) 52%, transparent);
+  background: color-mix(in oklab, var(--hot) 28%, transparent);
 }
 .field > i.is-heat.h2 {
-  background: color-mix(in oklab, var(--hot) 66%, transparent);
+  background: color-mix(in oklab, var(--hot) 36%, transparent);
 }
 .field > i.is-heat.h3 {
-  background: color-mix(in oklab, var(--hot) 80%, transparent);
+  background: color-mix(in oklab, var(--hot) 44%, transparent);
 }
-
-/* ---------------------------------------------------------------- block -- */
-/* A slot is the room the layout gives the block. It holds the 2D field, and the 3D block is fitted to it. */
-.slot {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
-}
-.flight {
-  position: relative;
-}
-.flight > section {
-  position: relative;
-  z-index: 1;
-}
-.flight__track {
-  position: absolute;
-  inset: 0 0 calc(100svh - 100lvh);
-  z-index: 0;
-  pointer-events: none;
-}
-.flight__view {
-  position: sticky;
-  top: 0;
-  height: 100lvh;
-  overflow: clip;
-}
-.flight__view canvas,
-.close__view canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-}
-.is-3d .field {
-  display: none;
-}
-/* Until the page script has chosen 3D or 2D, hold the field back so it does not flash. If the script never arrives,
-   show it, and show the copy that waits for the engine. */
-@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .poster:not(.is-3d, .is-flat) .field {
-    animation: field-late 400ms 3s both;
-  }
-}
-@keyframes field-late {
-  from {
-    opacity: 0;
-  }
-}
-html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
-  animation: copy-late 400ms 3s forwards;
-}
-@keyframes copy-late {
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
+/* In high contrast mode the browser puts a plate behind every line, and it takes the colours away that say something. */
 @media (forced-colors: active) {
   .field {
+    --dim: color-mix(in srgb, CanvasText 18%, transparent);
     forced-color-adjust: none;
+  }
+  .beat > .lockup {
+    line-height: 1.1;
+  }
+  .peak__tokens .is-now {
+    text-decoration: underline;
   }
 }
 
 /* ----------------------------------------------------------------- hero -- */
-.hero .hero__stage {
-  height: calc(100svh - var(--nav));
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(46vw, 82svh));
-  grid-template-rows: minmax(0, 1fr) auto;
-  column-gap: var(--sc-6);
-  padding: clamp(1.25rem, 3vh, 2.5rem) var(--sc-gutter) clamp(1.5rem, 5vh, 3rem);
+.hero {
+  gap: var(--sc-6);
+  padding-top: var(--nav);
+  transform: none !important; /* The first words stand still from the first paint on. */
 }
-.hero__title {
-  position: relative;
-  z-index: 2;
-  grid-area: 1 / 1 / 2 / -1;
-  align-self: center;
-  justify-self: start;
-  font-size: var(--display-1);
-  line-height: 0.85;
-}
-.hero__line {
-  display: block;
+.hero .lockup > span {
   animation: line-in 900ms var(--sc-ease-out) both;
 }
-.hero__line + .hero__line {
+.hero .lockup > span + span {
   animation-delay: 90ms;
 }
 @keyframes line-in {
@@ -169,21 +267,10 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
     transform: translate3d(0, 0.16em, 0);
   }
 }
-.hero__slot {
-  grid-area: 1 / 2;
-  margin-right: calc(-0.5 * var(--sc-gutter));
-}
-.hero__slot > .field {
-  justify-self: end;
-  width: 72%;
-  margin-right: calc(0.5 * var(--sc-gutter));
-}
 .hero__foot {
-  grid-area: 2 / 1;
-  display: flex;
-  align-items: end;
-  gap: var(--sc-5) var(--sc-6);
-  flex-wrap: wrap;
+  display: grid;
+  justify-items: start;
+  gap: var(--sc-5);
 }
 .hero__sub {
   max-width: 34ch;
@@ -193,26 +280,13 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   letter-spacing: -0.012em;
   text-wrap: pretty;
 }
-.hero__caption {
-  grid-area: 2 / 2;
-  align-self: end;
-  justify-self: end;
-  max-width: 34ch;
-  margin: 0;
-  font-size: var(--sc-t-sm);
-  line-height: 1.5;
-  color: var(--sc-ink-soft);
-  text-align: right;
-  text-wrap: pretty;
-}
-
 .cta {
   display: inline-flex;
   align-items: center;
   min-height: 2.9rem;
   padding: 0.7rem 1.35rem;
-  background: var(--hot);
-  color: var(--sc-accent-ink);
+  background: var(--signal);
+  color: var(--signal-ink);
   font-weight: 600;
   text-decoration: none;
   border-radius: var(--sc-r-sm);
@@ -222,46 +296,44 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
     background-color var(--sc-d-fast) var(--sc-ease-out);
 }
 .cta:hover {
-  background: color-mix(in oklab, var(--hot) 88%, white);
+  background: color-mix(in oklab, var(--signal) 88%, white);
 }
 .cta:active {
   transform: scale(0.97);
 }
 
 /* ---------------------------------------------------------------- quiet -- */
-.quiet {
-  padding: clamp(5rem, 24vh, 14rem) var(--sc-gutter) clamp(5rem, 26vh, 15rem);
-}
-.quiet__text {
-  max-width: 27rem;
-  color: var(--sc-ink-soft);
-}
-.quiet__text > p {
-  max-width: 46ch;
-  margin: var(--sc-5) 0 0;
-  text-wrap: pretty;
-}
-.quiet__text > .quiet__lede {
-  max-width: 15ch;
-  margin: 0;
+.quiet > .quiet__lede {
+  max-width: 17ch;
   font-size: var(--display-3);
   line-height: 0.98;
-  color: var(--sc-ink);
   text-wrap: balance;
 }
 
 /* ----------------------------------------------------------------- peak -- */
-.peak__stage {
-  display: grid;
-  grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  column-gap: clamp(1rem, 3vw, 3rem);
-  padding: clamp(2rem, 8vh, 5rem) var(--sc-gutter) clamp(1.25rem, 4vh, 2.5rem);
+.peak {
+  --shade: 78%;
+  --column: min(31rem, 38vw);
+  align-content: space-between;
+  gap: var(--sc-4);
+  padding-block: clamp(2rem, 11vh, 7rem) clamp(1.5rem, 6vh, 4rem);
 }
-.peak__title {
-  font-size: var(--display-2);
-  line-height: 0.88;
+.peak .word {
   white-space: nowrap;
+}
+/* The gold contacts and the print on the package run under the sentences: a pool of dark just behind those. */
+.peak::before {
+  background:
+    radial-gradient(
+      44vw 28vh at 0 27%,
+      color-mix(in oklab, var(--sc-canvas) 90%, transparent) 62%,
+      transparent
+    ),
+    var(--veil);
+}
+/* The engine lets copy drift a little as it passes. Here the section drifts as one, so its parts hold still in it. */
+.peak [data-sc-copy] {
+  transform: none !important;
 }
 .peak__beats {
   display: grid;
@@ -270,42 +342,45 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
 .peak__beats > p {
   grid-area: 1 / 1;
   margin: 0;
-  max-width: 29ch;
+  max-width: 28ch;
   font-size: var(--sc-t-lg);
   line-height: 1.38;
   text-wrap: pretty;
 }
-/* The block turns above the instrument, never behind its words, so it takes the stage's top padding as well. */
-.peak__slot {
-  grid-area: 1 / 2;
-  margin: calc(1rem - clamp(2rem, 8vh, 5rem)) 0 var(--sc-2);
+/* The 2D field takes the chip's place in the picture, and the chip steps back behind it. */
+.peak__chip {
+  position: absolute;
+  inset: 0 var(--sc-gutter) 0 auto;
+  display: grid;
+  align-items: center;
+  width: min(48vw, 100svh);
 }
-.peak__slot > .field {
-  width: min(100%, 100svh);
+.beat > .peak__chip {
+  max-width: none;
 }
-.is-dense .peak__slot > .field > i.is-on {
-  background: color-mix(in oklab, var(--sc-ink) 62%, transparent);
+.is-lit .peak__chip {
+  display: none;
+}
+.is-dense .peak__chip .field > i.is-on {
   box-shadow: none;
 }
 /* The instrument: the sentence being routed, what it has touched, your own word, and what is honest about it. */
 .peak__panel {
-  grid-area: 2 / 1 / 3 / -1;
   display: grid;
-  grid-template-columns: auto minmax(20rem, 1fr) minmax(0, 24rem);
-  gap: var(--sc-4) clamp(1.5rem, 4vw, 4rem);
-  align-items: start;
+  gap: var(--sc-3);
+  width: 100%;
 }
 .peak__tokens {
-  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.26em;
+  max-width: 9.6em;
   margin: 0;
   font-family: var(--sc-font-display);
   font-weight: 700;
-  font-stretch: 86%;
-  font-size: clamp(1.45rem, 0.9rem + 2.3vw, 3.4rem);
-  line-height: 1.1;
+  font-stretch: 84%;
+  font-size: clamp(1.45rem, 0.6rem + min(1.9vw, 3.2vh), 2.9rem);
+  line-height: 1.08;
   letter-spacing: -0.03em;
   color: color-mix(in oklab, var(--sc-ink) 57%, var(--sc-canvas));
 }
@@ -320,8 +395,6 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
 }
 .peak__count {
   margin: 0;
-  min-width: 15.5em;
-  line-height: 2.75rem;
   font-size: var(--sc-t-sm);
   font-variant-numeric: tabular-nums;
   color: var(--sc-ink-soft);
@@ -332,10 +405,11 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
 }
 .peak__try {
   display: grid;
-  grid-template-columns: auto minmax(0, 16rem);
+  grid-template-columns: auto minmax(0, 14rem);
   align-items: center;
   justify-content: start;
   gap: var(--sc-1) var(--sc-4);
+  margin-top: var(--sc-2);
 }
 .peak__try label {
   font-size: var(--sc-t-sm);
@@ -345,7 +419,7 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   min-width: 0;
   height: 2.75rem;
   padding: 0 0.8rem;
-  background: var(--sc-surface);
+  background: color-mix(in oklab, var(--sc-surface) 80%, transparent);
   border: 1px solid color-mix(in oklab, var(--sc-ink) 42%, transparent);
   border-radius: var(--sc-r-sm);
   box-shadow: var(--sc-edge);
@@ -355,7 +429,6 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   opacity: 1;
 }
 .peak__result {
-  grid-column: 1 / -1;
   min-height: 3em;
   margin: 0;
   font-size: var(--sc-t-xs);
@@ -363,240 +436,186 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   color: var(--sc-ink-soft);
 }
 .peak__note {
+  max-width: 44ch;
   margin: 0;
   font-size: var(--sc-t-sm);
   line-height: 1.5;
-  color: var(--sc-ink-soft);
+  color: color-mix(in oklab, var(--sc-ink) 82%, var(--sc-canvas));
   text-wrap: pretty;
 }
-.peak__shared {
-  display: block;
-  margin-bottom: var(--sc-1);
-}
-.peak__shared i {
-  display: inline-block;
-  width: 1.8rem;
-  height: 0.45rem;
-  margin-right: 0.4em;
-  vertical-align: 0.1em;
-  border-radius: 1.5px;
-  background: var(--sc-ink);
-}
 
-/* ----------------------------------------------------------- properties -- */
-.word {
-  font-size: var(--display-2);
-  line-height: 0.88;
+/* ---------------------------------------------------------------- guild -- */
+/* The names stand on the three parts in the picture, in a box with the exact geometry of the film's frame. The engine lets
+   copy drift a little as it passes; here that would pull the names off their parts. */
+.guild,
+.guild .tiers {
+  transform: none !important;
 }
-.prop__text {
-  max-width: 27rem;
-  color: var(--sc-ink-soft);
-}
-.prop__text > * {
-  margin-block: 0;
-  text-wrap: pretty;
-}
-.prop__text > * + * {
-  margin-top: var(--sc-4);
-}
-.prop__status {
-  color: var(--sc-ink);
-  font-weight: 600;
-}
-.prop__link {
-  display: inline-block;
-  padding-block: var(--sc-1);
-  color: var(--hot);
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, var(--hot) 45%, transparent);
-}
-.prop__link:hover {
-  text-decoration-color: currentColor;
-}
-
-.guild__stage {
-  display: grid;
-  grid-template-columns: minmax(18rem, 27rem) minmax(0, 1fr);
-  grid-template-rows: 1fr auto auto 1.2fr;
-  gap: var(--sc-5) clamp(1.5rem, 5vw, 5rem);
-  padding: clamp(1.5rem, 6vh, 4rem) var(--sc-gutter) clamp(1.5rem, 5vh, 3rem);
-}
-.guild__stage > .word {
-  grid-area: 2 / 1;
-}
-.guild__stage > .prop__text {
-  grid-area: 3 / 1;
+/* The engine gives copy it shows back to the pointer, but this box covers the whole frame, the link beside it too. */
+.guild .tiers {
+  pointer-events: none !important;
 }
 .guild__map {
-  grid-area: 1 / 2 / -1 / 3;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--sc-4);
+  --w: max(100vw, 100lvh * 16 / 9);
+  --h: max(100lvh, 100vw * 9 / 16);
+  position: absolute;
+  top: calc((100lvh - var(--h)) / 2);
+  left: calc((100vw - var(--w)) * 0.78);
+  width: var(--w);
+  height: var(--h);
   margin: 0;
+  pointer-events: none;
 }
-.guild__map figcaption {
-  justify-self: end;
+.beat > .guild__map {
+  max-width: none;
+}
+.guild__note {
   font-size: var(--sc-t-sm);
-  color: var(--sc-ink-soft);
+  line-height: 1.45;
+}
+/* In a nearly square window this copy stands on the parts themselves. */
+@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 4/3) {
+  .guild {
+    --shade: 66%;
+    --reach: 72%;
+  }
 }
 .tiers {
-  --gap: 3px;
-  position: relative;
-  align-content: center;
-  gap: var(--sc-5);
+  position: absolute;
+  inset: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.tiers li {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 30rem);
-  gap: var(--sc-4);
-  align-items: start;
-}
-.tiers__name {
-  font-size: var(--sc-t-sm);
-  font-weight: 600;
-  line-height: 1.2;
-}
-.is-3d .tiers li {
+.tier {
   position: absolute;
-  inset: 0 auto auto 0;
-  display: block;
-  opacity: 0;
+  left: var(--x);
+  top: max(
+    var(--y),
+    (var(--h) - 100lvh) / 2 + 3rem
+  ); /* A very wide window crops the top of the frame. */
 }
-.is-3d .tiers .field {
+/* In a nearly square window, and on the smallest phones, the copy stands on the parts. It names them already. */
+@media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 4/3),
+  (max-aspect-ratio: 9/10) and (max-height: 40em),
+  (max-aspect-ratio: 9/10) and (max-width: 21em) {
+  .guild__map {
+    visibility: hidden;
+  }
+}
+.tier .field {
   display: none;
 }
-.is-3d .tiers__name {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-3);
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-.is-3d .tiers__name::before {
-  content: '';
-  width: clamp(1rem, 3vw, 3rem);
-  height: 1px;
-  background: var(--sc-hairline-strong);
-}
-
-/* The second half is rows on two edges: what it is on the left, what it means on the right. */
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
-  gap: var(--sc-4) clamp(1.5rem, 5vw, 5rem);
-}
-.labs-prop {
-  align-items: start;
-  padding: clamp(6rem, 22vh, 13rem) var(--sc-gutter) clamp(4rem, 14vh, 8rem);
-}
-.labs-prop .prop__status {
-  margin-top: 0.4rem;
-}
-
-/* Illatio: one short, quiet row. The hosted version is parked. */
-.illatio {
-  padding-inline: var(--sc-gutter);
-}
-.illatio > .row {
-  align-items: baseline;
-  padding-block: var(--sc-6);
-  border-block: 1px solid var(--sc-hairline);
-}
-.illatio h2 {
-  font-size: var(--sc-t-2xl);
-  line-height: 0.95;
-}
-.illatio p {
-  margin: 0;
-  color: var(--sc-ink-soft);
-  text-wrap: pretty;
-}
-
-/* ---------------------------------------------------------------- rules -- */
-/* Three working rules, one line each, with what they commit us to beside them. */
-.rules {
-  min-height: 100svh;
-  display: grid;
-  align-content: center;
-  gap: clamp(2.5rem, 9vh, 6rem);
-  padding: clamp(5rem, 14vh, 9rem) var(--sc-gutter);
-}
-.rule {
-  align-items: end;
-}
-.rule__big {
-  margin: 0;
-  font-size: var(--display-2);
-  line-height: 0.9;
+/* A name stands on a short line that comes up from its part. */
+.tier__name {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 0;
+  padding: 0 0 0.9rem 0.55rem;
+  border-left: 1px solid currentColor;
+  width: max-content;
+  max-width: 8.6em; /* The longest one takes two lines: the RAM hangs close beside the SSD. */
+  font-size: var(--sc-t-sm);
+  font-weight: 600;
+  line-height: 1.1;
   text-wrap: balance;
 }
-.rule__small {
-  margin: 0;
-  color: var(--sc-ink-soft);
-  text-wrap: pretty;
+/* The memory chips lie in the middle of the board. A longer line brings their name out over it. */
+@media (min-aspect-ratio: 9/10) {
+  .tier:first-child .tier__name {
+    padding-bottom: 6.8rem;
+  }
 }
 
-/* ---------------------------------------------------------------- close -- */
-.close {
+/* ----------------------------------------------------------------- labs -- */
+/* The orange link stands where the moonlight is brightest. */
+.labs-prop {
+  --shade: 52%;
+}
+/* Illatio: one short, quiet row. The hosted version is parked. */
+.beat > .illatio {
+  margin-top: var(--sc-5);
+  padding-top: var(--sc-5);
+  border-top: 1px solid var(--sc-hairline-strong);
+}
+.illatio h2 {
+  font-size: var(--sc-t-xl);
+  line-height: 0.95;
+}
+.illatio > p {
+  margin-top: var(--sc-2);
+}
+
+/* ------------------------------------------------------- rules and close -- */
+/* By now the sun is on the wall, and the copy needs no shade. */
+.beat.theme-light {
+  --shade: 0%;
+  align-content: start;
+  padding-top: clamp(2.5rem, 11vh, 8rem);
+}
+.theme-light {
   --hot: #b43c00;
   --sc-accent: #b43c00;
   --sc-accent-ink: #fff8f2;
-  --dim: color-mix(in oklab, var(--sc-ink) 9%, transparent);
-  position: relative;
-  z-index: 4;
-  min-height: 100svh;
-  display: grid;
-  grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
-  gap: var(--sc-7) clamp(1.5rem, 5vw, 5rem);
-  align-items: center;
-  padding: clamp(3rem, 9vh, 6rem) var(--sc-gutter);
-  background: var(--sc-canvas);
 }
-.close__view {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  pointer-events: none;
+.rules {
+  gap: clamp(1.5rem, 5vh, 3rem);
 }
-.close__text,
-.trace {
-  position: relative;
+.beat.theme-light .beat__text,
+.close__links {
+  color: var(--sc-ink);
 }
-.close__lede {
+.rule__big {
   font-size: var(--display-3);
-  line-height: 0.98;
-  text-wrap: balance;
+  line-height: 0.95;
 }
-.close .cta {
-  margin-top: var(--sc-6);
+.rule > .beat__text {
+  margin-top: var(--sc-3);
+}
+/* The last words come to rest. */
+.close {
+  transform: none !important;
+}
+.close > .beat__text {
+  max-width: min(29rem, var(--column));
+}
+.close .hot {
+  color: #d04800; /* The signal orange, as dark as a sunlit wall needs it. */
 }
 .close__links {
-  max-width: 38ch;
-  margin: var(--sc-5) 0 0;
-  color: var(--sc-ink-soft);
+  max-width: min(38ch, var(--column));
+  margin: 0;
   text-wrap: pretty;
 }
 .close__links a {
-  color: var(--sc-ink);
+  color: inherit;
 }
+/* The visitor's own trace: a low strip that belongs to the footer under it. */
 .trace {
-  align-self: stretch;
+  --cols: 128;
+  --gap: 2px;
+  position: relative;
+  z-index: var(--sc-z-chrome);
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--sc-4);
+  gap: 0.75rem var(--sc-4);
   margin: 0;
+  padding: 1.5rem var(--sc-gutter) 1.25rem;
+  background: var(--sc-canvas);
+}
+.trace[hidden] {
+  display: none;
+}
+.trace .field > i {
+  border-radius: 1px;
+}
+/* Here every cell a word has reached counts the same. */
+.trace .field > i.is-heat {
+  background: var(--hot);
 }
 .trace figcaption {
-  justify-self: end;
-  max-width: 34ch;
   font-size: var(--sc-t-sm);
   line-height: 1.5;
-  color: var(--sc-ink); /* It may sit on the block's shadow. */
-  text-align: right;
+  color: color-mix(in oklab, var(--sc-ink) 82%, var(--sc-canvas));
   text-wrap: pretty;
 }
 .trace figcaption span {
@@ -606,249 +625,242 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
 }
 
 /* --------------------------------------------------------------- phones -- */
-@media (max-width: 860px) {
-  .field {
-    --gap: 3px;
+/* The upright cut: the machine stands low in the frame, the copy above it. */
+@media (max-aspect-ratio: 9/10) {
+  .film__world {
+    --focus: 50% !important;
   }
-  .hero .hero__stage {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    padding-block: var(--sc-5) var(--sc-5);
+  .beat {
+    --column: 34rem;
+    --veil: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--sc-canvas) var(--shade, 50%), transparent) 0%,
+      color-mix(in oklab, var(--sc-canvas) calc(var(--shade, 50%) * 0.92), transparent)
+        calc(var(--reach, 62%) * 0.62),
+      transparent var(--reach, 62%)
+    );
+    align-content: start;
+    gap: var(--sc-4);
+    padding-block: clamp(1.5rem, 6vh, 4rem) 1.25rem;
   }
-  .hero__title {
-    grid-area: 1 / 1;
+  .hero {
+    --shade: 40%;
+    align-content: space-between;
+    padding-top: calc(var(--nav) + 1.25rem);
+  }
+  .quiet > .quiet__lede {
+    max-width: 19ch;
+  }
+  .beat > .lockup {
     font-size: clamp(3rem, 0.2rem + 15.6vw, 7rem);
   }
-  .hero__slot {
-    grid-area: 2 / 1;
-    margin-right: 0;
-  }
-  .hero__slot > .field {
-    width: 100%;
-    margin-right: 0;
-  }
-  .hero__caption {
-    grid-area: 3 / 1;
-    justify-self: start;
-    max-width: none;
-    margin-bottom: var(--sc-4);
-    text-align: left;
-  }
   .hero__foot {
-    grid-area: 4 / 1;
     gap: var(--sc-4);
   }
   .hero__sub {
     font-size: var(--sc-t-base);
     line-height: 1.45;
   }
-
-  .quiet {
-    padding-block: 26vh 34vh;
+  .peak {
+    align-content: space-between;
+    padding-block: 1.75rem calc(1rem + 2vh);
   }
-  /* The block is behind this copy, dark and faint: a step more ink keeps it easy to read. */
-  .quiet__text {
-    color: color-mix(in oklab, var(--sc-ink) 80%, var(--sc-canvas));
-  }
-
-  .peak__stage {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    row-gap: var(--sc-3);
-    padding-block: var(--sc-5) var(--sc-4);
+  .peak::before {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--sc-canvas) 88%, transparent) 0%,
+      transparent 38%,
+      transparent 52%,
+      color-mix(in oklab, var(--sc-canvas) 88%, transparent) 70%
+    );
   }
   .peak__beats {
-    margin-top: var(--sc-2);
-    min-height: 5.6em;
+    margin-top: var(--sc-3);
   }
   .peak__beats > p {
     max-width: 46ch;
     font-size: var(--sc-t-base);
     line-height: 1.4;
   }
-  .peak__slot {
-    grid-area: 2 / 1;
-    margin: 0;
+  .peak__chip {
+    position: static;
+    width: 100%;
   }
   .peak__panel {
-    grid-area: 3 / 1;
-    grid-template-columns: minmax(0, 1fr);
     gap: var(--sc-1);
   }
   .peak__tokens {
-    font-size: clamp(1rem, 5.75vw, 2.6rem);
-  }
-  .peak__count {
-    line-height: 1.6;
-  }
-  .peak__note {
-    font-size: 0.8125rem;
-  }
-  /* The key runs on into the note it belongs to. */
-  .peak__shared {
-    display: inline;
-  }
-  .peak__shared::after {
-    content: '.';
+    max-width: none;
+    font-size: clamp(1rem, 5.75vw, 1.9rem);
   }
   .peak__try {
     grid-template-columns: auto minmax(0, 1fr);
     margin-top: var(--sc-1);
   }
-  .peak__result {
-    min-height: 0;
-  }
-
-  .guild__stage {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: var(--sc-4);
-    padding-block: var(--sc-6) var(--sc-5);
-  }
-  .guild__stage > .word {
-    grid-area: 1 / 1;
-  }
-  .guild__map {
-    grid-area: 2 / 1;
-    gap: var(--sc-2);
-    margin: 0;
-  }
-  .guild__map figcaption {
-    justify-self: start;
-    font-size: var(--sc-t-xs);
-  }
-  .tiers li {
-    grid-template-columns: 5.6rem minmax(0, 1fr);
-    width: 100%;
-  }
-  .is-3d .tiers li {
-    width: auto;
-  }
-  .is-3d .tiers__name {
-    gap: var(--sc-2);
-    font-size: 0.8rem;
-  }
-  .is-3d .tiers__name::before {
-    width: 0.6rem;
-  }
-
-  .row,
-  .close {
-    grid-template-columns: minmax(0, 1fr);
+  .peak__note {
+    font-size: 0.8125rem;
   }
   .labs-prop {
-    padding-block: 7rem 5rem;
+    --shade: 60%;
+    --reach: 88%;
   }
-  .rules {
-    gap: var(--sc-7);
-    min-height: 100lvh;
+  /* This copy reaches down over the lit back wall of the open case. */
+  .guild {
+    --shade: 90%;
+    --reach: 72%;
   }
-  .close {
-    grid-template-rows: auto minmax(20rem, 1fr);
-    align-items: start;
-    gap: var(--sc-5);
-    padding-block: var(--sc-8) var(--sc-7);
+  .guild__map {
+    --w: max(100vw, 100lvh * 9 / 16);
+    --h: max(100lvh, 100vw * 16 / 9);
+    left: calc((100vw - var(--w)) * 0.5);
   }
-  .close__links {
-    margin-top: var(--sc-5);
-    font-size: var(--sc-t-base);
+  .tier {
+    left: var(--px);
+    top: var(--py);
+  }
+  .tier__name {
+    font-size: 0.8rem;
+    text-shadow:
+      0 0 3px var(--sc-canvas),
+      0 0 6px var(--sc-canvas),
+      0 0 6px var(--sc-canvas),
+      0 0 16px var(--sc-canvas);
+  }
+  .close .hot {
+    color: var(--hot); /* Up here the wall is still in the shade. */
+  }
+  .trace {
+    --cols: 32;
+    grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr);
+    align-items: center;
   }
   .trace figcaption {
-    justify-self: start;
-    max-width: none;
-    text-align: left;
+    font-size: var(--sc-t-xs);
+  }
+  .rules {
+    gap: clamp(0.9rem, 2.6vh, 1.6rem);
+  }
+  .rule__big {
+    font-size: clamp(1.5rem, 1rem + 2.6vw, 2.6rem);
+  }
+  .rule > .beat__text {
+    margin-top: var(--sc-1);
+    font-size: 0.9375rem;
+    line-height: 1.42;
+  }
+  .beat.theme-light {
+    --shade: 48%;
+    padding-top: clamp(1.25rem, 5vh, 3rem);
   }
 }
 
-/* Small phones: the same first screen, tighter, so the block keeps its size. */
-@media (max-width: 860px) and (max-height: 700px) {
-  .hero .hero__stage {
-    padding-block: var(--sc-3) var(--sc-4);
-  }
-  .hero__caption {
-    margin-bottom: var(--sc-3);
-  }
-  .hero__sub {
-    line-height: 1.38;
-  }
-  .hero__foot {
+/* Most phones: the copy of these three has to end above the machine. */
+@media (max-aspect-ratio: 9/10) and (max-height: 54em) {
+  .beat:is(.guild, .labs-prop, .close) {
     gap: var(--sc-3);
+    padding-top: 1.25rem;
   }
-  .peak__stage {
-    row-gap: var(--sc-1);
-    padding-block: var(--sc-4) var(--sc-3);
+  .guild {
+    --reach: 62%;
   }
-  .peak__beats {
-    min-height: 0;
+  :is(.guild, .labs-prop, .close) .beat__text,
+  .close__links {
+    font-size: 0.9375rem;
+    line-height: 1.42;
   }
-  .guild__stage {
-    gap: var(--sc-3);
-    padding-block: var(--sc-4) var(--sc-3);
-  }
-  .guild__stage .prop__text {
-    font-size: 0.95rem;
-    line-height: 1.5;
-  }
-  .guild__stage .prop__text > * + * {
+  :is(.guild, .labs-prop) .beat__text > * + * {
     margin-top: var(--sc-2);
   }
+  .guild .guild__note {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
 }
 
-/* Too short to pin (a phone on its side, or a page zoomed to 200%): every section simply scrolls past, with the 2D
-   field, and nothing is cut off. */
-@media (max-height: 520px) {
-  .hero,
-  .peak,
+/* Tablets held upright: the copy ends higher up, and so does its shade. */
+@media (max-aspect-ratio: 9/10) and (min-width: 600px) {
+  .beat {
+    --reach: 46%;
+  }
   .guild {
-    height: auto !important;
+    --reach: 60%;
   }
-  .hero .hero__stage,
-  .peak__stage.sc-stage,
-  .guild__stage.sc-stage {
-    position: relative;
-    height: auto;
-    overflow: visible;
+  .labs-prop {
+    --shade: 74%;
+    --reach: 100%;
   }
-  .hero__slot,
-  .peak__slot {
-    min-height: 16rem;
-    margin-block: var(--sc-4);
+  .tier__name {
+    font-size: var(--sc-t-sm);
   }
-  .peak__beats > p {
-    grid-area: auto;
-    margin-bottom: var(--sc-3);
+}
+
+/* Small phones: the same picture, tighter type, and a deeper shade where the copy reaches into the machine. */
+@media (max-aspect-ratio: 9/10) and (max-height: 700px) {
+  .beat {
+    --shade: 66%;
+    --reach: 82%;
+    gap: var(--sc-3);
+    padding-block: 1.25rem 1rem;
   }
-  .hero__caption,
-  .peak__beats > p,
-  .peak__panel {
-    opacity: 1 !important;
-    transform: none !important;
-    pointer-events: auto !important;
+  .hero {
+    --shade: 40%;
+    padding-top: calc(var(--nav) + 1rem);
   }
-  .flight__track,
-  .close__view {
-    display: none;
+  .beat:not(.hero) .word {
+    font-size: 2.5rem;
   }
-  .is-3d .field {
-    display: grid;
+  .guild__note {
+    font-size: 0.8125rem;
+    line-height: 1.35;
   }
-  .is-3d .tiers li {
-    position: static;
-    display: grid;
-    opacity: 1 !important;
-    transform: none !important;
+  .beat__text {
+    font-size: 0.9375rem;
+    line-height: 1.42;
   }
-  .is-3d .tiers__name {
-    transform: none;
+  .beat__text > * + * {
+    margin-top: var(--sc-2);
   }
-  .is-3d .tiers__name::before {
-    display: none;
+  .guild {
+    --shade: 93%;
+    --reach: 88%;
+  }
+  .peak::before {
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--sc-canvas) 90%, transparent) 0%,
+      transparent 42%,
+      transparent 48%,
+      color-mix(in oklab, var(--sc-canvas) 90%, transparent) 64%
+    );
+  }
+  .labs-prop {
+    --shade: 62%;
+    --reach: 100%;
+  }
+  .beat > .illatio {
+    margin-top: var(--sc-2);
+    padding-top: var(--sc-3);
+  }
+  .beat.theme-light {
+    --shade: 56%;
+    --reach: 84%;
+    padding-top: 1.1rem;
+  }
+  .beat.close {
+    --shade: 82%;
+    --reach: 92%;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero__line {
+  .hero .lockup > span {
     animation: none;
+  }
+}
+/* One crop per still: nothing slides. The upright cut keeps its middle. */
+@media (prefers-reduced-motion: reduce) and (min-aspect-ratio: 9/10) {
+  [data-leg]:is([data-leg='card'], [data-leg='chip'], [data-leg='places'], [data-leg='home']) {
+    --focus: 78%;
   }
 }
 
