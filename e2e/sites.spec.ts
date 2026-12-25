@@ -1,12 +1,17 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
-for (const width of [1440, 390, 320])
+for (const [width, height] of [
+  [1440, 900],
+  [390, 900],
+  [320, 900],
+  [844, 390], // a phone on its side
+])
   for (const route of ['/', '/labs/']) {
-    test(`${route} accessible at ${width}px`, async ({ page }, info) => {
+    test(`${route} accessible at ${width}x${height}`, async ({ page }, info) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height });
       const response = await page.goto(route);
       expect(response?.status()).toBe(200);
       await page.evaluate(() => document.fonts.ready);
@@ -17,7 +22,12 @@ for (const width of [1440, 390, 320])
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       ).toBeTruthy();
       expect(
-        await page.evaluate(() => Number(getComputedStyle(document.querySelector('h1')!).opacity)),
+        await page.evaluate(() => {
+          let opacity = 1;
+          for (let e: Element | null = document.querySelector('h1'); e; e = e.parentElement)
+            opacity *= Number(getComputedStyle(e).opacity);
+          return opacity;
+        }),
       ).toBe(1);
       expect(
         (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
@@ -28,12 +38,9 @@ for (const width of [1440, 390, 320])
     });
   }
 
-// The 2D field is the state for reduced motion, and for browsers without WebGL. e2e/scene.spec.ts covers the 3D block.
 test('home: skip link, and routing your own word', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.locator('canvas')).toHaveCount(0);
   await page.keyboard.press('Tab');
   await expect(page.getByText('Skip to content')).toBeFocused();
   await page.locator('#sparse').scrollIntoViewIfNeeded();
@@ -64,7 +71,11 @@ test('every cue is readable with JavaScript off', async ({ browser }) => {
   for (const route of ['/', '/labs/']) {
     await page.goto(route);
     const hidden = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-sc-cue], [data-sc-in], [data-sc-stagger] > *')]
+      [
+        ...document.querySelectorAll(
+          '[data-sc-cue], [data-sc-in], [data-sc-stagger] > *, [data-sc-copy]',
+        ),
+      ]
         .filter((el) => (el.textContent || '').trim())
         .filter((el) => Number(getComputedStyle(el).opacity) < 1)
         .map((el) => (el.textContent || '').trim().slice(0, 40)),
@@ -80,7 +91,11 @@ test('home: without JavaScript nothing is dead or untrue', async ({ browser }) =
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.locator('#hero-field > i.is-on')).toHaveCount(10);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const spread = await page.locator('main').evaluate((el) => el.scrollWidth);
+    expect(spread, `at ${width}px`).toBeLessThanOrEqual(width);
+  }
   await expect(page.locator('#peak-field > i.is-on')).toHaveCount(10);
   await expect(page.locator('#route-note')).toContainText('not a trained router');
   for (const dead of ['.peak__count', '.peak__try', '.trace'])
@@ -88,29 +103,44 @@ test('home: without JavaScript nothing is dead or untrue', async ({ browser }) =
   await context.close();
 });
 
-// A phone on its side and a laptop page zoomed to 200%: too short to pin, so everything must simply scroll past.
+// A phone on its side and a laptop page zoomed to 200%: too short for copy over a picture, so it is an ordinary page.
 for (const [width, height] of [
   [844, 390],
   [720, 394],
+  [640, 633],
 ])
-  test(`home: nothing is cut off at ${width}x${height}`, async ({ page }) => {
+  test(`home: everything simply scrolls past at ${width}x${height}`, async ({ page }) => {
+    let clips = 0;
+    page.on('request', (r) => (clips += r.url().includes('.mp4') ? 1 : 0));
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    const clipped = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-sc-stage]')].flatMap((stage) => {
-        const box = stage.getBoundingClientRect();
-        return [...stage.querySelectorAll('h1, h2, p, a, input, figcaption, .field')]
-          .filter((el) => el.getClientRects().length && getComputedStyle(el).opacity !== '0')
-          .filter((el) => el.getBoundingClientRect().bottom > box.bottom + 1)
-          .map((el) => (el.textContent || el.className).trim().slice(0, 40));
+    const beats = await page.locator('.beat').evaluateAll((els) =>
+      els.map((el) => {
+        const box = el.getBoundingClientRect();
+        const cut = [...el.querySelectorAll('h1, h2, h3, p, a, input, figcaption, .field, img')]
+          .filter((c) => c.getClientRects().length)
+          .filter((c) => {
+            const b = c.getBoundingClientRect();
+            return b.bottom > box.bottom + 1 || b.right > innerWidth + 1 || b.left < 0;
+          });
+        return {
+          top: box.top + scrollY,
+          opacity: getComputedStyle(el).opacity,
+          cut: cut.map((c) => (c.textContent || c.className).trim().slice(0, 40)),
+        };
       }),
     );
-    expect(clipped).toEqual([]);
+    for (const [i, beat] of beats.entries()) {
+      expect(beat.cut).toEqual([]);
+      expect(beat.opacity).toBe('1');
+      if (i) expect(beat.top).toBeGreaterThan(beats[i - 1].top);
+    }
     await expect(page.locator('#peak-field')).toBeVisible();
     await expect(page.locator('#peak-field > i.is-on')).toHaveCount(10);
     for (const beat of await page.locator('.peak__beats > p').all())
       await expect(beat).toHaveCSS('opacity', '1');
+    expect(clips).toBe(0); // The film is not shown here, so it is not downloaded either.
   });
 
 test('the shared nav and footer carry no Cloud entry', async ({ page }) => {
