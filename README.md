@@ -21,7 +21,7 @@ npm run typecheck
 npm run build
 npm test                     # generated links, anchors, assets
 npx playwright install chromium
-npm run test:e2e             # real Chromium, desktop/390px/320px, axe, keyboard, the block
+npm run test:e2e             # real Chromium, desktop/390px/320px, axe, keyboard, the film
 npm run preview
 ```
 
@@ -29,26 +29,26 @@ npm run preview
 
 ## Architecture
 
-Astro generates complete HTML for each route. All copy, links and controls are in the HTML and read without JavaScript. Scroll behaviour comes from the vendored scrollcraft engine (`src/vendor/scrollcraft/`, unmodified) plus one page script per property in `src/scripts/` and each page's own `<script>`. There is no SPA router, React runtime, account system, analytics, or backend to operate. Reduced motion keeps every state and drops the movement.
+Astro generates complete HTML for each route. All copy, links and controls are in the HTML, and the copy reads without JavaScript; a control that needs a script is hidden without one. Scroll behaviour comes from the vendored scrollcraft engine (`src/vendor/scrollcraft/`, unmodified) plus the page scripts in `src/scripts/` and each page's own `<script>`. There is no SPA router, React runtime, account system, analytics, or backend to operate. Reduced motion keeps every state and drops the movement.
 
 Each property has its own page structure, set in Archivo (display) and Geist (text):
 
-| Property           | Structure                                                           | The one interaction                                                                                                                                                                 |
-| ------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `illatio.dev`      | Typographic poster around one 3D object, graphite and signal orange | One block of 512 experts that scrolling moves through: scroll (or type a word) to route words to 10 of Qwen3.8's 512 experts; the close shows the visitor's trace in the same block |
-| `labs.illatio.dev` | Chaptered paper with a margin folio, paper and ultramarine          | One precision dial (16, 8, 4, 1.58 bits) redraws every plate on the page                                                                                                            |
+| Property           | Structure                                                                          | The one interaction                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `illatio.dev`      | One film behind the whole page, scrubbed by the scroll, graphite and signal orange | Scroll through a PC being opened, or type a word, to see it routed to 10 of Qwen3.8's 512 experts on the chip itself |
+| `labs.illatio.dev` | Chaptered paper with a margin folio, paper and ultramarine                         | One precision dial (16, 8, 4, 1.58 bits) redraws every plate on the page                                             |
 
 The routing on the home page hashes each word to choose experts; it shows the 10-of-512 ratio and is labelled as not a trained router. Labs plates are computed in the browser from seeded sample data and labelled as such.
 
-### The block on the home page
+### The film on the home page
 
-The 512 experts stand as one 8 x 8 x 8 block, drawn with hand-written WebGL2. No dependency, model, image or texture is loaded: geometry, light and shadow are computed in `src/scripts/scene/`.
+A desk at night with a PC on it. Scrolling takes the machine apart down to the bare chip, shows the three places Guild can put experts, puts everything back and lets the morning in. It was modelled in Python and path-traced in Blender for this page; the scripts and how to render it again are in [`film/`](film/README.md). No stock models, no photographs, no generated video, and no new dependency.
 
-- `home.ts` turns scrollcraft's published progress into lit experts and camera shots. There is no second scroll system: one empty `data-sc-act="flow"` element spans the four sections the block travels through and gives them one continuous position.
-- Each section holds a slot with the 2D field. CSS decides where the slot goes and the block is fitted to it (`camera.ts`), so layout stays in the stylesheet at every width.
-- Solid blocks hide each other, so whatever covers a lit expert dissolves (`cutaway.ts`), and the camera path (`shots.ts`) was searched so that all ten of every word can be counted. `e2e/block.spec.ts` casts rays along the whole path to keep it that way. Run it after changing a word, a shot or the routing.
-- It draws only while something changes. At rest and off screen it does nothing (`block.ts`).
-- The 2D field always carries the same state. It is what shows without JavaScript, with reduced motion, without a real GPU, after a lost WebGL context, and on screens too short to pin.
+- scrollcraft's worldflight mode plays it: one fixed stage, one clip per leg, copy cued over it. `src/lib/legs.ts` holds how much scroll each leg owns. There is no second scroll system.
+- There are two cuts, wide and upright. The shape of the window chooses (`PORTRAIT` in `src/lib/film.ts`). A clip is fetched when its leg is near.
+- The chip is a still. `src/scripts/chip.ts` lights its 512 cells with one WebGL triangle and two path-traced pictures of the same frame (every cell asleep, every cell lit), so a typed word lights its own ten. It draws only while a cell is changing.
+- `src/assets/film/geometry.json` says where the silicon and the three parts are in each cut. It is measured by `film/film.py`, never by eye.
+- Fallbacks: with reduced motion the stills cross-fade and the 2D field stands in for the chip; without WebGL only the chip falls back; without JavaScript, or in a window too short for copy over a picture (`PLAIN` in `src/lib/film.ts`), `home-flat.css` turns the page into ordinary sections with stills and the 2D field.
 
 Production links preserve the six-domain hierarchy. Previews use real paths and cross-link to the sibling preview. `PUBLIC_DEPLOYMENT=production` enables canonical production navigation; default development links use ports 4173/4174. `PUBLIC_GUILD_URL` overrides the other repository's preview origin.
 
