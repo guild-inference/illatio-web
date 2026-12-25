@@ -5,6 +5,7 @@ import { actProgress, reduceMotion } from './engine';
 import { EXPERTS, normalize, paint, route } from './router';
 import { mountBlock, type Block, type BlockState } from './scene/block';
 import { SLAB_GAP, fit, project, type Box, type Shot } from './scene/camera';
+import { awakeAt } from './scene/cutaway';
 import {
   CLOSE,
   GUILD,
@@ -94,6 +95,8 @@ function readHero() {
 // word stays lit: its ten are the ones the closing beat, and then the Guild section, talk about.
 const DENSE_END = 0.14;
 const short = matchMedia('(max-height: 520px)');
+/** How far the light has risen through the block, 0..1. It fills from the plate, holds, and drains back. */
+const denseAt = (p: number) => smooth(0, 0.075, p) * (1 - smooth(DENSE_END - 0.02, WORDS_START, p));
 let peakKey = '';
 let peakOn: number[] = [];
 let peakHeat = NO_HEAT;
@@ -104,7 +107,9 @@ function readPeak() {
   const word = Math.floor(((p - WORDS_START) / (WORDS_END - WORDS_START)) * tokens.length);
   const step = p < DENSE_END ? -2 : p < WORDS_START ? -1 : Math.min(tokens.length - 1, word);
   const typed = normalize(input.value);
-  const key = `${step}|${typed}`;
+  // In 3D the light moves through the layers and the count moves with it; the 2D field is all on or all off.
+  const awake = typed || step >= 0 ? 0 : block ? awakeAt(denseAt(p)) : step === -2 ? EXPERTS : 0;
+  const key = `${step}|${typed}|${awake}`;
   if (key === peakKey) return;
   peakKey = key;
   peakStage.setAttribute('data-sc-verify-state', key);
@@ -121,7 +126,7 @@ function readPeak() {
     t.classList.toggle('is-now', i === step);
   });
   // The number is always the experts you can see coloured, the word you typed included.
-  touchedOut.textContent = String(dense ? EXPERTS : new Set([...peakHeat.keys(), ...peakOn]).size);
+  touchedOut.textContent = String(awake || new Set([...peakHeat.keys(), ...peakOn]).size);
   peakStage.classList.toggle('is-dense', dense);
   paint(fields.peak, dense ? EVERYONE : peakOn, dense ? undefined : peakHeat);
   paint(fields.tiers, peakOn.length ? peakOn : routes[routes.length - 1], peakHeat);
@@ -153,15 +158,17 @@ find('[data-try]').addEventListener('submit', (e) => {
 const narrow = matchMedia('(max-width: 860px)');
 const slots = (...names: string[]) => names.map((name) => find(`[data-slot="${name}"]`));
 
-/** A slot's box inside the stage it is pinned to (or inside `frame`). */
-function slot(name: string, frame?: HTMLElement): Box {
+/** A slot's box inside the stage it is pinned to (or inside `frame`), less a margin: nothing touches the copy. */
+function slot(name: string, frame?: HTMLElement, m = narrow.matches ? 7 : 12): Box {
   const [el] = slots(name);
   const r = el.getBoundingClientRect();
   const f = (frame ?? el.closest<HTMLElement>('[data-sc-stage]')!).getBoundingClientRect();
-  return { x: r.left - f.left, y: r.top - f.top, w: r.width, h: r.height };
+  return { x: r.left - f.left + m, y: r.top - f.top + m, w: r.width - 2 * m, h: r.height - 2 * m };
 }
 
 let flightHeight = 0;
+let guildTop = 0;
+/** The Guild slot. The tier names are positioned from its corner, so this one has no margin taken off. */
 let tierBox: Box = { x: 0, y: 0, w: 0, h: 0 };
 /** Scroll positions between which the block is dark: the silence before every light comes on. */
 let dark = [Infinity, Infinity];
@@ -191,13 +198,14 @@ function flightKeys(): Key[] {
       ]
     : [{ at: middle, shot: fit(QUIET, peakBox) }];
   dark = small ? [heroEnd + vh * 0.03, peakStart] : [peakStart - vh * 0.5, peakStart];
-  tierBox = slot('guild');
+  tierBox = slot('guild', undefined, 0);
+  guildTop = pinned(guild, 0);
   return [
     ...keys(hero, HERO, slot('hero')),
     ...statement,
     ...keys(peak, PEAK, peakBox),
     // Room for the tier names beside the slabs.
-    ...keys(guild, GUILD, { ...tierBox, w: tierBox.w - (small ? 104 : 168) }),
+    ...keys(guild, GUILD, { ...slot('guild'), w: tierBox.w - (small ? 118 : 192) }),
   ];
 }
 
@@ -209,7 +217,7 @@ function flightState(): BlockState {
   return {
     on: peakOn,
     heat: peakHeat,
-    dense: typed ? 0 : smooth(0, 0.05, p) * (1 - smooth(DENSE_END - 0.01, WORDS_START, p)),
+    dense: typed ? 0 : denseAt(p),
     // The sentence is over: open the block so that everything it touched can be seen, until the slabs form.
     open: typed ? 0 : smooth(WORDS_END, WORDS_END + 0.06, p) * (1 - smooth(0, 0.6, slabs)),
   };
@@ -224,6 +232,8 @@ function placeTiers(shot: Shot) {
   const step = 1 + shot.spread;
   const edge = 3.5 * step + 0.5;
   const gap = shot.split * SLAB_GAP;
+  // While the section is still sliding in, its stage has not caught up with the block yet.
+  const sliding = Math.max(0, guildTop - flightPosition());
   [3.5 * step + gap, 1.5 * step, -2 * step - gap].forEach((y, i) => {
     let right = -Infinity;
     let height = 0;
@@ -241,7 +251,7 @@ function placeTiers(shot: Shot) {
     }
     const item = tierItems[i];
     item.style.opacity = shown.toFixed(3);
-    item.style.transform = `translate3d(${(right - tierBox.x).toFixed(1)}px, ${(height - tierBox.y).toFixed(1)}px, 0)`;
+    item.style.transform = `translate3d(${(right - tierBox.x).toFixed(1)}px, ${(height - tierBox.y - sliding).toFixed(1)}px, 0)`;
   });
 }
 
@@ -272,6 +282,7 @@ function flat() {
   poster.classList.remove('is-3d');
   poster.classList.add('is-flat');
   for (const item of tierItems) item.removeAttribute('style');
+  readPeak();
 }
 if (!reduceMotion)
   block = mountBlock(
@@ -296,8 +307,10 @@ if (!reduceMotion)
     ],
     flat,
   );
-if (block) poster.classList.add('is-3d');
-else flat();
+if (block) {
+  poster.classList.add('is-3d');
+  readPeak();
+} else flat();
 
 // A link inside a pinned cue can take focus while its cue is still closed, and centring it cannot open a pinned act.
 // Go to the scroll position where that cue is open instead. One frame later, so it lands after the engine's own handler.
@@ -308,7 +321,7 @@ document.addEventListener('focusin', (e) => {
   const [from, to = 1] = (cue.dataset.scCue ?? '0').trim().split(/\s+/).map(Number);
   requestAnimationFrame(() => {
     const r = act.getBoundingClientRect();
-    const p = (from + Math.min(to, 1)) / 2;
+    const p = (Math.max(from, 0) + Math.min(to, 1)) / 2;
     scrollTo({ top: r.top + scrollY + p * (r.height - innerHeight), behavior: 'instant' });
   });
 });

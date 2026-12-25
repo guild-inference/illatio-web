@@ -171,6 +171,12 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
 }
 .hero__slot {
   grid-area: 1 / 2;
+  margin-right: calc(-0.5 * var(--sc-gutter));
+}
+.hero__slot > .field {
+  justify-self: end;
+  width: 72%;
+  margin-right: calc(0.5 * var(--sc-gutter));
 }
 .hero__foot {
   grid-area: 2 / 1;
@@ -589,7 +595,7 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   max-width: 34ch;
   font-size: var(--sc-t-sm);
   line-height: 1.5;
-  color: var(--sc-ink-soft);
+  color: var(--sc-ink); /* It may sit on the block's shadow. */
   text-align: right;
   text-wrap: pretty;
 }
@@ -615,6 +621,11 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   }
   .hero__slot {
     grid-area: 2 / 1;
+    margin-right: 0;
+  }
+  .hero__slot > .field {
+    width: 100%;
+    margin-right: 0;
   }
   .hero__caption {
     grid-area: 3 / 1;
@@ -634,6 +645,10 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
 
   .quiet {
     padding-block: 26vh 34vh;
+  }
+  /* The block is behind this copy, dark and faint: a step more ink keeps it easy to read. */
+  .quiet__text {
+    color: color-mix(in oklab, var(--sc-ink) 80%, var(--sc-canvas));
   }
 
   .peak__stage {
@@ -802,8 +817,13 @@ html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
   .peak__beats > p {
     grid-area: auto;
     margin-bottom: var(--sc-3);
+  }
+  .hero__caption,
+  .peak__beats > p,
+  .peak__panel {
     opacity: 1 !important;
     transform: none !important;
+    pointer-events: auto !important;
   }
   .flight__track,
   .close__view {

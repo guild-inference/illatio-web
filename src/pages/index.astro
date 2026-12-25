@@ -46,7 +46,7 @@ const tiers = [
             </p>
             <a class="cta" href={link('guild')}>Meet Guild</a>
           </div>
-          <p class="hero__caption">
+          <p class="hero__caption" data-sc-cue="-1 1 0 0.1">
             Each cell is one expert. Qwen3.8 sends every word to 10 of its 512.
           </p>
         </div>
@@ -94,7 +94,8 @@ const tiers = [
           <div class="slot peak__slot" data-slot="peak">
             <ExpertField id="peak-field" on={route(sentence[0])} />
           </div>
-          <div class="peak__panel">
+          <!-- Gone before the stage slides away, so it never crosses the block. -->
+          <div class="peak__panel" data-sc-cue="-1 1 0 0.025">
             <p class="peak__tokens" aria-hidden="true">
               {
                 sentence.map((w, i) => (

@@ -31,7 +31,7 @@ export const HERO: Shots = [
 
 /** Closer, beside the statement. On phones the statement runs across it: dark, and barely there. */
 export const QUIET = pose(-33, 18, 18, { spread: 0.16, dim: 0.12 });
-export const HUSH = pose(-31.5, 18, 18, { spread: 0.16, dim: 0.62 });
+export const HUSH = pose(-31.5, 18, 18, { spread: 0.16, dim: 0.74 });
 
 /** Close enough to fill the frame while all 512 wake, then back a step so that each word's ten can be counted. */
 const TURN = [

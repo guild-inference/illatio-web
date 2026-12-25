@@ -16,12 +16,20 @@ export interface Stand {
   gone: Float32Array;
   /** Distance from the camera. */
   depth: Float32Array;
+  /** 0 asleep .. 1 awake with all the others. */
+  awake: Float32Array;
 }
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+/** Light rises from the plate, the expert that is always on: the lowest layer wakes first and sleeps last. */
+const rise = (layer: number, dense: number) =>
+  smooth(0, 1, dense * 1.75 - (0.75 * (7 - layer)) / 7);
+/** How many experts look awake at that point: whole layers, counted from half way. */
+export const awakeAt = (dense: number) =>
+  [0, 1, 2, 3, 4, 5, 6, 7].filter((layer) => rise(layer, dense) > 0.5).length * 64;
 /** Heat counts as a trace from the first word on; more words only deepen it. */
 const traced = (heat: number) => smooth(0, 0.34, heat);
 
@@ -30,6 +38,7 @@ export function createStand(): Stand {
     at: new Float32Array(EXPERTS * 4),
     gone: new Float32Array(EXPERTS),
     depth: new Float32Array(EXPERTS),
+    awake: new Float32Array(EXPERTS),
   };
 }
 
@@ -43,7 +52,7 @@ export function arrange(
   open: number,
   stand: Stand,
 ): Stand {
-  const { at, gone, depth } = stand;
+  const { at, gone, depth, awake } = stand;
   const { yaw, pitch, dist, spread, split } = pose;
   const step = 1 + spread;
   const asleep = FULL - (FULL - ASLEEP) * smooth(0.15, 1, spread);
@@ -66,7 +75,8 @@ export function arrange(
     at[i * 4] = x;
     at[i * 4 + 1] = y;
     at[i * 4 + 2] = z;
-    at[i * 4 + 3] = asleep + (FULL - asleep) * Math.max(lit, heat, dense);
+    awake[i] = rise(layer, dense);
+    at[i * 4 + 3] = asleep + (FULL - asleep) * Math.max(lit, heat, awake[i]);
     const d = Math.max(0.3, dist - eye[0] * x - eye[1] * y - eye[2] * z);
     depth[i] = d;
     gone[i] = 0;
@@ -89,7 +99,7 @@ export function arrange(
         far((i >> 3) & 7, eye[2]),
       );
       const touched = Math.max(cells[i * 2], traced(cells[i * 2 + 1]));
-      gone[i] = open * (1 - wall) * (1 - touched) * (1 - dense);
+      gone[i] = open * (1 - wall) * (1 - touched) * (1 - awake[i]);
     }
 
   if (dense < 1)

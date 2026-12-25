@@ -139,8 +139,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   }
 
   /** Adds one block to the volume the shader reads bounced light and occlusion from. */
-  function fillRoom(i: number, step: number, lit: number, heat: number, dense: number) {
-    const { at, gone } = stand;
+  function fillRoom(i: number, step: number, lit: number, heat: number) {
+    const { at, gone, awake } = stand;
     const x = Math.round(at[i * 4] / step + 5.5);
     const z = Math.round(at[i * 4 + 2] / step + 5.5);
     const y = at[i * 4 + 1] / step + 7.5;
@@ -153,7 +153,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       const o = (x + ROOM[0] * (row + ROOM[1] * z)) * 4;
       room[o] += lit * share;
       room[o + 1] += heat * share;
-      room[o + 2] += dense * share;
+      room[o + 2] += awake[i] * share;
       room[o + 3] += solid * share;
     }
   }
@@ -172,7 +172,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       /** A direction given in camera space, in the block's own space. */
       const local = (x: number, y: number, z: number) =>
         [0, 4, 8].map((c) => view[c] * x + view[c + 1] * y + view[c + 2] * z);
-      const { at, gone, depth } = arrange(s, s.cells, s.dense, s.open, stand);
+      const { at, gone, depth, awake } = arrange(s, s.cells, s.dense, s.open, stand);
 
       // Solid blocks first, then the plate, then the dissolving ones from back to front so they blend correctly.
       const fading: number[] = [];
@@ -184,11 +184,11 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
         for (let k = 0; k < 4; k++) instances[o + k] = at[i * 4 + k];
         instances[o + 4] = s.cells[i * 2];
         instances[o + 5] = s.cells[i * 2 + 1];
-        instances[o + 6] = i;
+        instances[o + 6] = i + awake[i] * 0.99;
         instances[o + 7] = gone[i];
       };
       for (let i = 0; i < EXPERTS; i++) {
-        fillRoom(i, step, s.cells[i * 2], s.cells[i * 2 + 1], s.dense);
+        fillRoom(i, step, s.cells[i * 2], s.cells[i * 2 + 1]);
         if (s.cells[i * 2] > 0.01) lit.push(i);
         if (gone[i] < 0.004) put(solid++, i);
         else if (gone[i] < 0.996) fading.push(i);
@@ -270,7 +270,6 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
       gl.uniform4fv(u.uL, lights);
       gl.uniform1i(u.uN, lit.length);
       gl.uniform1f(u.uStep, step);
-      gl.uniform1f(u.uDense, s.dense);
       gl.uniform1f(u.uPaper, s.paper);
       gl.uniform1f(u.uAlpha, alpha);
       draw(0, solid);

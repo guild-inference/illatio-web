@@ -91,7 +91,7 @@ test('every word of the sentence lights ten experts and joins the trace', async 
   const touched = page.locator('[data-touched]');
   await scrollTo(page, '#sparse', 0.08);
   await expect(touched).toHaveText('512'); // Every expert is awake, and the number says so.
-  await scrollTo(page, '#sparse', 0.17);
+  await scrollTo(page, '#sparse', 0.195);
   await expect(touched).toHaveText('0');
   await expect(page.locator(canvas)).toHaveAttribute('data-lit', '0');
   for (const [progress, word] of [

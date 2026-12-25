@@ -5,21 +5,22 @@ precision highp float;precision highp sampler3D;precision highp sampler2DShadow;
 
 // One chamfered cube, 24 vertices worked out from gl_VertexID: 8 corners, each once per face direction. The normals of
 // neighbouring faces meet across the chamfer, so edges catch light as if they were rounded. No vertex data to upload.
-// at = centre and half width. st = lit, heat, id, gone. Id 512 is the shared expert: the plate everything stands on.
+// at = centre and half width. st = lit, heat, id + how far it is awake with all the others, gone. Id 512 is the shared
+// expert: the plate everything stands on.
 export const BLOCK_VS = `${HEAD}layout(location=0) in vec4 at;layout(location=1) in vec4 st;
 uniform mat4 uVP;uniform vec4 uBase;uniform float uShade;
-out vec3 vP,vN;flat out vec4 vA,vS;flat out vec3 vJ;
+out vec3 vP,vN;flat out vec4 vA,vS;flat out vec4 vJ;
 void main(){
 int a=gl_VertexID>>3;vec3 s=vec3(gl_VertexID&1,gl_VertexID>>1&1,gl_VertexID>>2&1)*2.-1.,m=vec3(a==0,a==1,a==2);
-vec3 h=st.z>511.5?uBase.xyx:vec3(at.w*(1.-uShade*st.w));
-vP=at.xyz+s*(h-min(.04,h.y*.3)*(1.-m));vN=s*m;vA=at;vS=st;
-vJ=fract(sin(st.z*vec3(12.98,78.23,37.72))*43758.5)-.5;
+float id=floor(st.z);vec3 h=id>511.5?uBase.xyx:vec3(at.w*(1.-uShade*st.w));
+vP=at.xyz+s*(h-min(.04,h.y*.3)*(1.-m));vN=s*m;vA=at;vS=vec4(st.xy,id,st.w);
+vJ=vec4(fract(sin(id*vec3(12.98,78.23,37.72))*43758.5)-.5,min(fract(st.z)*1.01,1.));
 gl_Position=uVP*vec4(vP,1.);}`;
 
 export const SHADE_FS = `${HEAD}void main(){}`;
 
-const BLOCK_IN = `in vec3 vP,vN;flat in vec4 vA,vS;flat in vec3 vJ;out vec4 o;
-uniform vec3 uEye;uniform vec4 uL[20],uBase;uniform int uN;uniform mat4 uSM,uV;uniform float uStep,uDense,uPaper,uAlpha;
+const BLOCK_IN = `in vec3 vP,vN;flat in vec4 vA,vS;flat in vec4 vJ;out vec4 o;
+uniform vec3 uEye;uniform vec4 uL[20],uBase;uniform int uN;uniform mat4 uSM,uV;uniform float uStep,uPaper,uAlpha;
 uniform sampler2DShadow uShadow;uniform sampler3D uRoom;
 vec3 p,rv;
 vec4 room(vec3 q){return texture(uRoom,(q+vec3(6,8,6))/vec3(12,16,12));}
@@ -29,7 +30,7 @@ float lamp(vec3 l,float k){return exp(k*(dot(rv,normalize(l-p))-1.));}
 // The chamfer (e), a normal with a hair of variation per block, and everything again in camera space: the lamps hang
 // from the camera, so the light stays put while the block turns, like an object on a turntable.
 const SURFACE = `vec3 a=abs(vN),g=normalize(vN);float e=step(.02,1.-max(a.x,max(a.y,a.z)));
-vec3 n=normalize(mix(vN,sign(vN)*step(.02,a),.5*e)+vJ*.06),v=normalize(uEye-vP),r=reflect(-v,n);
+vec3 n=normalize(mix(vN,sign(vN)*step(.02,a),.5*e)+vJ.xyz*.06),v=normalize(uEye-vP),r=reflect(-v,n);
 mat3 M=mat3(uV);p=M*vP;rv=M*r;vec3 nv=M*n;
 `;
 
@@ -68,7 +69,7 @@ const CORE = `vec3 hc=vA.xyz-vP;float hv=dot(hc,v),core=exp(-1.1*(dot(hc,hc)-hv*
 const PAINT = `vec3 HOT=vec3(1.,.145,.0098),INK=vec3(.83,.85,.80);
 vec3 c=vec3(.94,1.,.96)*(.016*(1.+vJ.x*.5)*(dif*min(kd,2.2)+ao*.14)+spec)+HOT*(el*.2+es*F*3.+gi.g*.03)+INK*eb*.05;
 c+=HOT*heat*core*core*.5*(1.-lit);
-c=mix(c,INK*((.55+.6*core)*form*mix(.4,1.,ao))+e*.1+spec,uDense);
+c=mix(c,INK*((.55+.6*core)*form*mix(.4,1.,ao))+e*.1+spec,vJ.w);
 c=mix(c,mix(vec3(.62,.05,.002),vec3(1.,.235,.032),pow(core,.7))*form+e*vec3(.12,.07,.03)+spec*.8,lit);
 float hot=max(lit,smoothstep(0.,.3,heat));
 vec3 P=mix(vec3(.86,.85,.79),vec3(.78,.066,.001)*(1.1-.3*heat),hot)*(1.+vJ.x*.06)*(.46*mix(.3,1.,ao)+.6*dif*min(kd,1.15))+vec3(1.,.22,.05)*gi.g*.05*(1.-hot)+e*spec*.5;
