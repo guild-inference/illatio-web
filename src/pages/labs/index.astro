@@ -25,12 +25,8 @@ const precisions = [
   current="labs"
 >
   <div class="labs">
-    <aside class="folio" aria-label="Folio">
+    <aside class="folio" aria-label="Chapters and page precision">
       <a class="folio__mark" href={link('labs')}>Guild Labs</a>
-      <p class="folio__chapter" aria-live="off">
-        <span class="folio__num" data-folio-num></span>
-        <span class="folio__title" data-folio-title>Research notes</span>
-      </p>
       <nav class="folio__toc" aria-label="Chapters">
         {
           chapters.map(([n, id, title]) => (
@@ -41,7 +37,7 @@ const precisions = [
           ))
         }
       </nav>
-      <fieldset class="precision">
+      <fieldset class="precision" data-noscript-hide>
         <legend>Page precision, bits per weight</legend>
         <div class="precision__set">
           {
@@ -64,7 +60,7 @@ const precisions = [
     </aside>
 
     <main id="main" class="paper">
-      <section class="title" data-sc-act="flow" data-folio=" |Research notes">
+      <section class="title" data-sc-act="flow">
         <p class="title__kicker">Research notes from The Guild Inference Project</p>
         <h1 class="title__head">A smaller footprint. <em>A larger possibility.</em></h1>
         <figure class="cover" data-noscript-hide>
@@ -91,10 +87,12 @@ const precisions = [
         </p>
       </section>
 
-      <section id="sparse" class="chapter" data-folio="I|Sparse by design">
+      <section id="sparse" class="chapter">
         <header class="inter">
           <span class="inter__num" aria-hidden="true">I</span>
-          <h2 class="inter__title">Sparse by design</h2>
+          <h2 class="inter__title">
+            <span class="visually-hidden">Chapter I: </span>Sparse by design
+          </h2>
         </header>
         <div class="spread spread--over">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
@@ -131,12 +129,14 @@ const precisions = [
         </div>
       </section>
 
-      <section id="precision" class="chapter chapter--alt" data-folio="II|Less precision">
+      <section id="precision" class="chapter chapter--alt">
         <header class="inter">
           <span class="inter__num" aria-hidden="true">II</span>
-          <h2 class="inter__title">Less precision, more intention</h2>
+          <h2 class="inter__title">
+            <span class="visually-hidden">Chapter II: </span>Less precision, more intention
+          </h2>
         </header>
-        <div class="spread spread--wide" data-auto-precision>
+        <div class="spread spread--wide">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
             <p class="lede">What does a bit buy?</p>
             <p>
@@ -154,41 +154,43 @@ const precisions = [
               hardware are designed together, rather than squeezed after the fact.
             </p>
           </div>
-          <figure class="plate plate--matrix">
-            <canvas data-plate="matrix" aria-hidden="true"></canvas>
-            <canvas data-plate="histogram" aria-hidden="true"></canvas>
-            <noscript
-              ><p class="note">
-                This plate is drawn in the browser and needs JavaScript.
-              </p></noscript
-            >
-            <dl class="readout">
-              <div>
-                <dt>Precision</dt>
-                <dd data-precision-label>16-bit</dd>
-              </div>
-              <div>
-                <dt>Distinct values</dt>
-                <dd data-distinct>many</dd>
-              </div>
-              <div>
-                <dt>Mean error per weight</dt>
-                <dd data-error>0</dd>
-              </div>
-            </dl>
-            <figcaption>
-              <span class="plate__no">Plate 2.</span> 2,048 sample weights (a smooth seeded pattern plus
-              noise) and their histogram. 8- and 4-bit use one symmetric scale per block; ternary uses
-              the mean absolute value as its scale. Not a trained model.
-            </figcaption>
-          </figure>
+          <div class="hold" data-hold>
+            <figure class="plate plate--matrix">
+              <canvas data-plate="matrix" aria-hidden="true"></canvas>
+              <canvas data-plate="histogram" aria-hidden="true"></canvas>
+              <noscript
+                ><p class="note">This plate and the precision dial need JavaScript.</p></noscript
+              >
+              <dl class="readout">
+                <div>
+                  <dt>Precision</dt>
+                  <dd data-precision-label>16-bit</dd>
+                </div>
+                <div>
+                  <dt>Distinct values</dt>
+                  <dd data-distinct>many</dd>
+                </div>
+                <div>
+                  <dt>Mean error per weight</dt>
+                  <dd data-error>0</dd>
+                </div>
+              </dl>
+              <figcaption>
+                <span class="plate__no">Plate 2.</span> 2,048 sample weights (a smooth seeded pattern
+                plus noise) and their histogram. 8- and 4-bit use one symmetric scale per block; ternary
+                uses the mean absolute value as its scale. Not a trained model.
+              </figcaption>
+            </figure>
+          </div>
         </div>
       </section>
 
-      <section id="local" class="chapter" data-folio="III|Local, by nature">
+      <section id="local" class="chapter">
         <header class="inter">
           <span class="inter__num" aria-hidden="true">III</span>
-          <h2 class="inter__title">Local, by nature</h2>
+          <h2 class="inter__title">
+            <span class="visually-hidden">Chapter III: </span>Local, by nature
+          </h2>
         </header>
         <div class="spread">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
@@ -205,7 +207,15 @@ const precisions = [
               <label for="scale"
                 >Hypothetical parameter count: <output id="scale-label" for="scale">35</output> billion</label
               >
-              <input id="scale" type="range" min="1" max="200" value="35" step="1" />
+              <input
+                id="scale"
+                data-noscript-hide
+                type="range"
+                min="1"
+                max="200"
+                value="35"
+                step="1"
+              />
             </div>
             <p class="note">
               Storage is parameters × bits ÷ 8 ÷ 2³⁰. Packing, scales, mixed precision, activations,
@@ -234,18 +244,18 @@ const precisions = [
         </div>
       </section>
 
-      <section id="plan" class="chapter chapter--dark" data-folio="IV|The v0 plan">
+      <section id="plan" class="chapter chapter--dark">
         <header class="inter">
           <span class="inter__num" aria-hidden="true">IV</span>
-          <h2 class="inter__title">The v0 plan</h2>
+          <h2 class="inter__title"><span class="visually-hidden">Chapter IV: </span>The v0 plan</h2>
         </header>
         <div class="spread">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
             <p class="lede">Apprentice, Journeyman and Magistrate.</p>
             <p>
               Each v0 model is a ternary heal of an NVIDIA Nemotron model: its weights brought to
-              {'{'}−1, 0, +1{'}'} and the model healed to work that way. No results, checkpoints or release
-              dates yet.
+              <span class="set">{'{'}−1, 0, +1{'}'}</span> and the model healed to work that way. No results,
+              checkpoints or release dates yet.
             </p>
             <p>
               Before any of them ships, it has to pass Masterpiece, our evaluation gate. A paper is
@@ -289,7 +299,7 @@ const precisions = [
         </div>
       </section>
 
-      <footer class="colophon" data-folio=" |Colophon">
+      <footer class="colophon">
         <p class="colophon__text">
           Guild Labs is the research side of The Guild Inference Project. Our systems work is open
           and runs today: <a class="colophon__cta" href={link('guild')}>explore Guild</a>, read its
@@ -374,7 +384,7 @@ const precisions = [
       const bw = W / 512;
       for (let i = 0; i < 512; i++) {
         const h = Math.max(1, Math.max(0, q[i]) * (H - 4));
-        ctx.fillStyle = i < 10 ? accent() : mix(paper(), ink(), 0.55);
+        ctx.fillStyle = i < 10 ? accent() : mix(paper(), ink(), 0.4);
         ctx.fillRect(i * bw, H - h, i < 10 ? Math.max(2, bw * 0.9) : Math.max(1, bw), h);
       }
     }
@@ -509,24 +519,17 @@ const precisions = [
       }),
     );
 
-    // Chapter II steps the whole page down as it is read, until the reader takes the dial. On wide
-    // screens the plate is sticky, so the chapter's progress drives it; on phones the plate's own
-    // position does.
-    const auto = document.querySelector<HTMLElement>('[data-auto-precision]');
-    const autoPlate = auto?.querySelector<HTMLElement>('.plate');
-    const narrow = matchMedia('(max-width: 900px)');
-    if (auto && autoPlate)
-      whileVisible(auto, () => {
+    // Chapter II steps the whole page down as it is read, until the reader takes the dial. The plate is held on
+    // screen while its row scrolls past, and that distance is what the four steps are spread over.
+    const hold = document.querySelector<HTMLElement>('[data-hold]');
+    const held = hold?.querySelector<HTMLElement>('.plate');
+    if (hold && held)
+      whileVisible(hold, () => {
         if (manual) return;
-        let t: number;
-        if (narrow.matches) {
-          const r = autoPlate.getBoundingClientRect();
-          t = (innerHeight * 0.8 - r.top) / (r.height * 0.9);
-        } else {
-          const r = auto.getBoundingClientRect();
-          t = (-r.top / Math.max(1, r.height - innerHeight) - 0.04) / 0.8;
-        }
-        setPrecision(PRECISIONS[Math.max(0, Math.min(3, Math.floor(t * 4)))]);
+        const row = hold.getBoundingClientRect();
+        const travel = Math.max(1, row.height - held.offsetHeight);
+        const t = (parseFloat(getComputedStyle(held).top) - row.top) / travel;
+        setPrecision(PRECISIONS[Math.max(0, Math.min(3, Math.floor((t - 0.06) * 4.4)))]);
       });
 
     slider?.addEventListener('input', () => {
@@ -537,16 +540,11 @@ const precisions = [
       if (plates.bricks) drawBricks(plates.bricks);
     });
 
-    // Folio: chapter number and title follow the reader.
-    const num = document.querySelector('[data-folio-num]');
-    const title = document.querySelector('[data-folio-title]');
+    // The margin marks the chapter being read.
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           if (!e.isIntersecting) continue;
-          const [n, t] = (e.target as HTMLElement).dataset.folio!.split('|');
-          if (num) num.textContent = n.trim();
-          if (title) title.textContent = t;
           document.querySelectorAll<HTMLElement>('[data-toc]').forEach((a) => {
             if (a.dataset.toc === e.target.id) a.setAttribute('aria-current', 'true');
             else a.removeAttribute('aria-current');
@@ -555,7 +553,7 @@ const precisions = [
       },
       { rootMargin: '-45% 0px -50% 0px' },
     );
-    document.querySelectorAll('[data-folio]').forEach((el) => io.observe(el));
+    document.querySelectorAll('.paper > *').forEach((el) => io.observe(el));
 
     regrade();
     let resize = 0;

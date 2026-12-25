@@ -7,8 +7,11 @@
   --lab-accent: #2f3fd0;
   --sc-accent: var(--lab-accent);
   --sc-accent-ink: #f5f5f1;
-  --folio-w: 15.5rem;
-  --pad: clamp(1.25rem, 5vw, 6rem);
+  /* The shared nav, the margin and the shared footer start on one left edge, at any width. */
+  --sc-maxw: 100%;
+  --sc-gutter: max(clamp(1.25rem, 5vw, 5.5rem), calc((100vw - 100rem) / 2));
+  --folio-w: calc(var(--sc-gutter) + 13.5rem);
+  --pad: clamp(1.25rem, 5vw, 5.5rem);
 }
 
 .paper h1,
@@ -31,7 +34,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sc-6);
-  padding: var(--sc-6) var(--sc-5);
+  padding: var(--sc-6) var(--sc-5) var(--sc-6) var(--sc-gutter);
   border-right: 1px solid var(--sc-hairline);
   background: var(--lab-paper);
   font-size: var(--sc-t-sm);
@@ -42,28 +45,6 @@
   font-size: var(--sc-t-lg);
   letter-spacing: -0.02em;
   text-decoration: none;
-}
-/* The chapter line is the phone's stand-in for the list of chapters. */
-.folio__chapter {
-  display: none;
-  align-items: baseline;
-  gap: var(--sc-2);
-  margin: 0 auto 0 0;
-  font-size: var(--sc-t-xs);
-}
-.folio__num {
-  font-family: var(--sc-font-display);
-  font-weight: 800;
-  font-stretch: 70%;
-  font-size: var(--sc-t-base);
-  line-height: 1;
-  color: var(--lab-accent);
-}
-.folio__num:empty {
-  display: none;
-}
-.folio__title {
-  color: var(--sc-ink-soft);
 }
 
 .precision {
@@ -114,6 +95,17 @@
 .precision input:focus-visible + span {
   outline: 2px solid var(--lab-accent);
   outline-offset: -3px;
+}
+/* The focused option is always the chosen one, which is ink: the ring needs the light tint to show on it. */
+.precision input:checked:focus-visible + span {
+  outline-color: #a3adff;
+}
+@media (forced-colors: active) {
+  .precision input:checked + span {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .precision label:hover span {
@@ -189,7 +181,7 @@
 }
 .cover figcaption {
   padding-right: var(--sc-5);
-  font-size: var(--sc-t-xs);
+  font-size: var(--sc-t-sm);
   line-height: 1.5;
   color: var(--sc-ink-soft);
   text-wrap: pretty;
@@ -292,22 +284,23 @@
   text-wrap: balance;
 }
 
+/* Every spread has the same two tracks, so all plates start on one line. */
 .spread {
+  --tracks: minmax(0, 5fr) minmax(0, 6fr);
   display: grid;
-  grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
-  gap: var(--sc-8) clamp(2rem, 5vw, 5.5rem);
+  grid-template-columns: var(--tracks);
+  gap: var(--sc-7) clamp(2rem, 5vw, 5rem);
   align-items: start;
   padding: var(--sc-8) var(--pad) var(--sc-10);
 }
 /* Chapter I: the question beside its answer, and the plate across the whole measure, so 512 bars have room. */
 .spread--over {
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-7);
 }
 .spread--over > .spread__text {
   display: grid;
-  grid-template-columns: minmax(0, 27rem) minmax(0, 34rem);
-  column-gap: clamp(2rem, 5vw, 5.5rem);
+  grid-template-columns: var(--tracks);
+  column-gap: clamp(2rem, 5vw, 5rem);
 }
 .spread--over > .spread__text > * {
   grid-column: 2;
@@ -319,17 +312,24 @@
 .spread--over > .spread__text > .lede + p {
   margin-top: 0;
 }
-.spread--over > .plate {
-  position: static;
-}
-/* Chapter II is the peak: its spread holds for over a screen while the page steps down. */
+/* Chapter II is the peak: text and plate hold together in the middle of the screen while the page steps down. */
 .spread--wide {
-  min-height: 250svh;
+  --top: max(3rem, calc((100svh - 42rem) / 2));
+  align-items: stretch;
+}
+.sc-ready .hold {
+  min-height: 210svh;
 }
 .spread--wide > .spread__text {
   position: sticky;
-  top: var(--sc-8);
+  top: var(--top);
+  align-self: start;
 }
+.hold > .plate {
+  position: sticky;
+  top: var(--top);
+}
+
 .spread__text {
   color: var(--sc-ink);
 }
@@ -362,8 +362,6 @@
 
 .plate {
   margin: 0;
-  position: sticky;
-  top: var(--sc-7);
 }
 .plate canvas {
   width: 100%;
@@ -387,7 +385,7 @@
 .plate figcaption {
   margin-top: var(--sc-4);
   max-width: 60ch;
-  font-size: var(--sc-t-xs);
+  font-size: var(--sc-t-sm);
   line-height: 1.55;
   color: var(--sc-ink-soft);
 }
@@ -402,6 +400,7 @@
 .readout {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
   margin: var(--sc-5) 0 0;
   border-top: 1px solid var(--sc-hairline-strong);
 }
@@ -433,6 +432,9 @@
 :root[data-precision='4'] .readout--bits div:nth-child(3) dd,
 :root[data-precision='1.58'] .readout--bits div:nth-child(4) dd {
   color: var(--lab-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
 }
 
 .spread__text > .storage {
@@ -450,7 +452,8 @@
 }
 .storage input {
   width: 100%;
-  margin-top: var(--sc-3);
+  height: 2.75rem;
+  margin: 0;
   accent-color: var(--lab-accent);
 }
 
@@ -475,25 +478,23 @@
 .chapter--dark :focus-visible {
   outline-color: #a3adff;
 }
+.set {
+  white-space: nowrap;
+}
+/* The plan: one line per model, with every status on the same edge. Statuses the owner has not supplied are shown,
+   not guessed. */
 .ledger {
+  grid-column: 1 / -1;
   margin: 0;
   border-top: 1px solid var(--sc-hairline-strong);
 }
 .ledger div {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sc-4);
+  display: grid;
+  grid-template-columns: var(--tracks);
+  column-gap: clamp(2rem, 5vw, 5rem);
+  align-items: baseline;
   padding: var(--sc-4) 0;
   border-bottom: 1px solid var(--sc-hairline);
-}
-.ledger dt {
-  color: var(--sc-ink-soft);
-}
-/* Each plan row: the model, then what it is and its status. */
-.ledger div {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-1);
 }
 .ledger dt {
   font-family: var(--sc-font-display);
@@ -504,18 +505,18 @@
   color: var(--sc-ink);
 }
 .ledger dd {
-  margin: 0;
   display: grid;
-  gap: var(--sc-1);
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sc-5);
+  align-items: baseline;
+  margin: 0;
   color: var(--sc-ink-soft);
 }
-/* Statuses the owner has not supplied yet are shown, not guessed. */
 .todo {
-  display: block;
   font-family: var(--sc-font-mono);
   font-size: var(--sc-t-xs);
-  letter-spacing: 0.04em;
-  color: #f0b36a;
+  white-space: nowrap;
+  color: #a3adff;
 }
 
 /* ------------------------------------------------------------- colophon -- */
@@ -540,51 +541,79 @@
 .colophon__small {
   max-width: 62ch;
   margin: 0;
-  font-size: var(--sc-t-xs);
+  font-size: var(--sc-t-sm);
   color: var(--sc-ink-soft);
 }
-/* --------------------------------------------------------------- mobile -- */
+/* ----------------------------------------------------------- one column -- */
+@media (max-width: 1100px) {
+  .spread {
+    --tracks: minmax(0, 1fr);
+    padding-block: var(--sc-6) var(--sc-9);
+  }
+  .spread--over > .spread__text > *,
+  .spread--over > .spread__text > .lede {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .spread--over > .spread__text > .lede + p {
+    margin-top: var(--sc-5);
+  }
+  .plate canvas[data-plate='router'] {
+    aspect-ratio: 2.4;
+  }
+  .spread--wide {
+    --top: 5rem;
+  }
+  .spread--wide > .spread__text {
+    position: static;
+  }
+  .sc-ready .hold {
+    min-height: calc(110svh + 32rem);
+  }
+  .ledger div {
+    row-gap: var(--sc-1);
+  }
+}
+
+/* --------------------------------------------------------------- phones -- */
 @media (max-width: 900px) {
+  html {
+    scroll-padding-top: 5rem;
+  }
   .labs {
     display: block;
   }
+  /* One bar, one job: the page's one control, with its name beside it. */
   .folio {
-    position: sticky;
-    top: 0;
     height: auto;
-    width: 100%;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--sc-2) var(--sc-4);
-    padding: var(--sc-3) var(--sc-gutter);
+    padding: var(--sc-2) var(--sc-gutter);
     border-right: 0;
     border-bottom: 1px solid var(--sc-hairline);
   }
-  .folio__mark {
-    font-size: var(--sc-t-base);
-  }
-  .folio__chapter {
-    display: flex;
+  .folio__mark,
+  .folio__toc,
+  .precision__mode {
+    display: none;
   }
   .precision {
-    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: var(--sc-4);
   }
   .precision legend {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    float: left;
+    flex: none;
+    width: 7.4rem;
+    margin: 0;
+    font-size: var(--sc-t-xs);
+    line-height: 1.3;
+  }
+  .precision__set {
+    flex: 1;
   }
   .precision label span {
-    padding: 0.4rem 0;
-  }
-  .precision__mode,
-  .folio__toc,
-  .folio__home {
-    display: none;
+    padding: 0;
+    line-height: 2.75rem;
   }
   .title {
     display: block;
@@ -614,31 +643,8 @@
   .contents {
     display: block;
   }
-  .spread,
-  .spread--over > .spread__text {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .spread {
-    gap: var(--sc-7);
-    padding-block: var(--sc-6) var(--sc-9);
-    min-height: 0;
-  }
-  .spread--over > .spread__text > *,
-  .spread--over > .spread__text > .lede {
-    grid-column: 1;
-    grid-row: auto;
-  }
-  .spread--over > .spread__text > .lede + p {
-    margin-top: var(--sc-5);
-  }
   .plate canvas[data-plate='router'] {
     aspect-ratio: 2;
-  }
-  .spread--wide > .spread__text {
-    position: static;
-  }
-  .plate {
-    position: static;
   }
   .inter {
     padding-block: var(--sc-9) var(--sc-5);
@@ -648,5 +654,21 @@
   }
   .readout--bits {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) and (max-height: 480px) {
+  .folio {
+    position: static;
+  }
+}
+
+/* If the engine never arrives, the copy that waits for it still appears. */
+html:not(.sc-ready) :is([data-sc-in], [data-sc-stagger] > *) {
+  animation: copy-late 400ms 3s forwards;
+}
+@keyframes copy-late {
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
