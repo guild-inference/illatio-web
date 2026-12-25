@@ -73,7 +73,7 @@ c=mix(c,mix(vec3(.62,.05,.002),vec3(1.,.235,.032),pow(core,.7))*form+e*vec3(.12,
 float hot=max(lit,smoothstep(0.,.3,heat));
 vec3 P=mix(vec3(.86,.85,.79),vec3(.78,.066,.001)*(1.1-.3*heat),hot)*(1.+vJ.x*.06)*(.46*mix(.3,1.,ao)+.6*dif*min(kd,1.15))+vec3(1.,.22,.05)*gi.g*.05*(1.-hot)+e*spec*.5;
 c=mix(c,P,uPaper);
-if(vS.z>511.5)c=mix(c,mix(INK,vec3(.007,.0075,.0097),uPaper),clamp(.5+(max(abs(vP.x),abs(vP.z))-uBase.x+uBase.w)/fwidth(vP.x+vP.z),0.,1.));
+if(vS.z>511.5)c=mix(c,mix(INK,vec3(.007,.0075,.0097),uPaper),clamp(.5+(max(abs(vP.x),abs(vP.z))-uBase.x+uBase.w)/(fwidth(vP.x+vP.z)+1e-5),0.,1.));
 `;
 
 // A trace of noise keeps the dark gradients from banding. Alpha is premultiplied.

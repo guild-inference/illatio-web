@@ -6,6 +6,8 @@ import { createRenderer } from './renderer';
 import { timeline, type Key } from './timeline';
 
 const EXPERTS = 512;
+/** Antialiasing keeps four samples of every pixel, so a very large window gets a slightly coarser block. */
+const MAX_PIXELS = 6e6;
 
 export interface BlockState {
   /** Experts lit by the current word. */
@@ -57,6 +59,7 @@ export function mountBlock(legs: Leg[], onLost: () => void): Block | null {
   let active = -1;
   let width = 0;
   let height = 0;
+  let drawnFor = 0;
   let at = 0;
   let dense = 0;
   let open = 0;
@@ -72,7 +75,9 @@ export function mountBlock(legs: Leg[], onLost: () => void): Block | null {
     const host = legs[active].host;
     width = host.clientWidth;
     height = host.clientHeight;
-    renderer!.resize(width, height, Math.min(devicePixelRatio || 1, pace.ratio));
+    drawnFor = devicePixelRatio || 1;
+    const fits = Math.sqrt(MAX_PIXELS / Math.max(1, width * height));
+    renderer!.resize(width, height, Math.min(drawnFor, pace.ratio, fits));
   }
 
   function measure() {
@@ -110,7 +115,7 @@ export function mountBlock(legs: Leg[], onLost: () => void): Block | null {
         moving = true;
       }
     }
-    canvas.dataset.lit = String(lit.size);
+    if (canvas.dataset.lit !== String(lit.size)) canvas.dataset.lit = String(lit.size);
     return moving;
   }
 
@@ -118,7 +123,8 @@ export function mountBlock(legs: Leg[], onLost: () => void): Block | null {
     raf = 0;
     if (active < 0 || dead) return;
     const dt = last ? Math.min(now - last, 64) : 16;
-    if (last && pace.tick(dt)) size();
+    // Sharper or coarser: the window may also have moved to a display with other pixels.
+    if ((last && pace.tick(dt)) || drawnFor !== (devicePixelRatio || 1)) size();
     last = now;
 
     const leg = legs[active];

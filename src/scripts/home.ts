@@ -162,6 +162,7 @@ function slot(name: string, frame?: HTMLElement): Box {
 }
 
 let flightHeight = 0;
+let tierBox: Box = { x: 0, y: 0, w: 0, h: 0 };
 /** Scroll positions between which the block is dark: the silence before every light comes on. */
 let dark = [Infinity, Infinity];
 const flightPosition = () => actProgress(track) * (flightHeight + innerHeight) - innerHeight;
@@ -190,13 +191,13 @@ function flightKeys(): Key[] {
       ]
     : [{ at: middle, shot: fit(QUIET, peakBox) }];
   dark = small ? [heroEnd + vh * 0.03, peakStart] : [peakStart - vh * 0.5, peakStart];
-  const map = slot('guild');
+  tierBox = slot('guild');
   return [
     ...keys(hero, HERO, slot('hero')),
     ...statement,
     ...keys(peak, PEAK, peakBox),
     // Room for the tier names beside the slabs.
-    ...keys(guild, GUILD, { ...map, w: map.w - (small ? 104 : 168) }),
+    ...keys(guild, GUILD, { ...tierBox, w: tierBox.w - (small ? 104 : 168) }),
   ];
 }
 
@@ -220,7 +221,6 @@ function placeTiers(shot: Shot) {
   slabs = shot.split;
   const shown = smooth(0.55, 0.95, shot.split);
   if (!shown && tierItems[0]?.style.opacity === '0') return;
-  const box = slot('guild');
   const step = 1 + shot.spread;
   const edge = 3.5 * step + 0.5;
   const gap = shot.split * SLAB_GAP;
@@ -241,7 +241,7 @@ function placeTiers(shot: Shot) {
     }
     const item = tierItems[i];
     item.style.opacity = shown.toFixed(3);
-    item.style.transform = `translate3d(${(right - box.x).toFixed(1)}px, ${(height - box.y).toFixed(1)}px, 0)`;
+    item.style.transform = `translate3d(${(right - tierBox.x).toFixed(1)}px, ${(height - tierBox.y).toFixed(1)}px, 0)`;
   });
 }
 

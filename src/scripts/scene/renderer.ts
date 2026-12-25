@@ -44,9 +44,12 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
     failIfMajorPerformanceCaveat: true,
   });
   if (!gl) return null;
-  // Some browsers hand out a software renderer all the same.
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  // Some browsers hand out a software renderer all the same. Chrome and Safari mask the plain name.
+  let name = String(gl.getParameter(gl.RENDERER));
+  if (/^webkit/i.test(name)) {
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    if (info) name = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  }
   if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return null;
 
   function program(vertex: string, fragment: string): { id: WebGLProgram; u: Uniforms } | null {
@@ -75,7 +78,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
   if (!block || !shade || !paper) return null;
 
   const indices = chamferedCube();
-  gl.bindVertexArray(gl.createVertexArray());
+  const bare = gl.createVertexArray();
+  const blocks = gl.createVertexArray();
+  gl.bindVertexArray(blocks);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   const instances = new Float32Array((EXPERTS + 1) * FLOATS);
@@ -248,7 +253,9 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer | null {
         gl.uniform4f(paper.u.uBase, edge + 0.08, hair, floor, hair);
         gl.uniform2f(paper.u.uSun, sun[0] * long, sun[2] * long);
         gl.uniform1f(paper.u.uAlpha, alpha * s.paper);
+        gl.bindVertexArray(bare); // Four corners made in the shader; no attributes.
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.bindVertexArray(blocks);
         gl.enable(gl.DEPTH_TEST);
         gl.enable(gl.CULL_FACE);
       }
