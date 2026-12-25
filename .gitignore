@@ -12,3 +12,6 @@ dist-site/
 *.tsbuildinfo
 test-results/
 playwright-report/
+
+# Python bytecode from the film scripts
+__pycache__/
