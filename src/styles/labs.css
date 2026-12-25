@@ -43,19 +43,24 @@
   letter-spacing: -0.02em;
   text-decoration: none;
 }
+/* The chapter line is the phone's stand-in for the list of chapters. */
 .folio__chapter {
-  display: grid;
-  gap: var(--sc-1);
-  margin: 0;
+  display: none;
+  align-items: baseline;
+  gap: var(--sc-2);
+  margin: 0 auto 0 0;
+  font-size: var(--sc-t-xs);
 }
 .folio__num {
   font-family: var(--sc-font-display);
   font-weight: 800;
   font-stretch: 70%;
-  font-size: 3.4rem;
-  line-height: 0.9;
+  font-size: var(--sc-t-base);
+  line-height: 1;
   color: var(--lab-accent);
-  min-height: 0.9em;
+}
+.folio__num:empty {
+  display: none;
 }
 .folio__title {
   color: var(--sc-ink-soft);
@@ -125,20 +130,30 @@
 }
 .folio__toc {
   display: grid;
-  gap: var(--sc-2);
 }
 .folio__toc a {
+  display: grid;
+  grid-template-columns: 1.9rem 1fr;
+  align-items: baseline;
+  padding-block: var(--sc-2);
+  line-height: 1.35;
   text-decoration: none;
   color: var(--sc-ink-soft);
 }
 .folio__toc a span {
-  display: inline-block;
-  width: 2.2em;
-  font-family: var(--sc-font-mono);
-  font-size: var(--sc-t-xs);
+  font-family: var(--sc-font-display);
+  font-weight: 700;
+  font-stretch: 80%;
 }
 .folio__toc a:hover {
   color: var(--sc-ink);
+}
+.folio__toc a[aria-current] {
+  color: var(--sc-ink);
+  font-weight: 600;
+}
+.folio__toc a[aria-current] span {
+  color: var(--lab-accent);
 }
 
 /* ---------------------------------------------------------------- paper -- */
@@ -146,49 +161,51 @@
   min-width: 0;
 }
 
+/* The cover: the question on the left, one block of sample weights on the right at the page's precision. */
 .title {
-  position: relative;
-  overflow: clip;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--sc-5);
-  padding: var(--sc-8) var(--pad);
+  min-height: calc(100svh - 3.45rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(14rem, 27vw, 30rem);
+  grid-template-rows: 1fr auto auto auto auto 1fr;
+  column-gap: clamp(2rem, 5vw, 5.5rem);
 }
-.title__far {
-  position: absolute;
-  top: 6vh;
-  right: -2vw;
-  z-index: 0;
-  pointer-events: none;
+.title > :not(.cover) {
+  grid-column: 1;
+  margin-left: var(--pad);
 }
-.title__far span {
-  display: block;
-  font-family: var(--sc-font-display);
-  font-weight: 300;
-  font-stretch: 80%;
-  font-size: min(19vw, 30vh);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  white-space: nowrap;
-  color: transparent;
-  -webkit-text-stroke: 1.25px color-mix(in oklab, var(--lab-accent) 34%, transparent);
+.title > .cover {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--sc-3);
+  margin: 0;
+  padding-bottom: var(--sc-4);
 }
-.title > :not(.title__far) {
-  position: relative;
-  z-index: 1;
+.cover canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.cover figcaption {
+  padding-right: var(--sc-5);
+  font-size: var(--sc-t-xs);
+  line-height: 1.5;
+  color: var(--sc-ink-soft);
+  text-wrap: pretty;
 }
 .title__kicker {
-  margin: 0;
+  grid-row: 2;
+  margin-block: 0 var(--sc-5);
   font-size: var(--sc-t-sm);
   color: var(--sc-ink-soft);
 }
 .title__head {
-  max-width: 13ch;
+  grid-row: 3;
+  max-width: 12ch;
   font-weight: 700;
   font-stretch: 92%;
-  font-size: clamp(3rem, 1rem + 5.6vw, 7.4rem);
+  font-size: clamp(3rem, 1.2rem + 5vw, 7.4rem);
   line-height: 0.92;
   letter-spacing: -0.04em;
 }
@@ -199,40 +216,46 @@
   color: var(--lab-accent);
 }
 .title__stand {
-  max-width: 44ch;
-  margin: var(--sc-2) 0 0;
+  grid-row: 4;
+  max-width: 40ch;
+  margin-block: var(--sc-6) 0;
   font-size: var(--sc-t-lg);
   line-height: 1.42;
   letter-spacing: -0.01em;
   text-wrap: pretty;
 }
+/* The margin already lists the chapters on wide screens; this list is for phones, where the margin is a bar. */
 .contents {
+  display: none;
   list-style: none;
-  margin: var(--sc-5) 0 0;
+  margin-block: var(--sc-6) 0;
   padding: 0;
-  max-width: 34rem;
   border-top: 1px solid var(--sc-hairline-strong);
 }
 .contents li {
   border-bottom: 1px solid var(--sc-hairline);
 }
 .contents a {
-  display: flex;
-  gap: var(--sc-4);
+  display: grid;
+  grid-template-columns: 2.4rem 1fr;
+  align-items: baseline;
   padding: var(--sc-3) 0;
+  line-height: 1.4;
   text-decoration: none;
 }
 .contents a span {
-  width: 2.4em;
-  font-family: var(--sc-font-mono);
-  font-size: var(--sc-t-sm);
+  font-family: var(--sc-font-display);
+  font-weight: 700;
+  font-stretch: 80%;
   color: var(--lab-accent);
 }
 .contents a:hover {
   color: var(--lab-accent);
 }
 .title__status {
-  margin: 0;
+  grid-row: 5;
+  max-width: 48ch;
+  margin-block: var(--sc-5) 0;
   font-size: var(--sc-t-sm);
   color: var(--sc-ink-soft);
 }
@@ -241,47 +264,66 @@
 .chapter {
   background: var(--lab-paper);
 }
+/* A chapter opens on one band: numeral and title on a shared baseline, straight above its question. */
 .inter {
-  min-height: 78svh;
   display: flex;
-  flex-direction: column;
-  justify-content: end;
-  gap: var(--sc-4);
-  padding: var(--sc-9) var(--pad) var(--sc-8);
+  align-items: baseline;
+  gap: clamp(1.25rem, 3vw, 3rem);
+  padding: clamp(5rem, 16vh, 9rem) var(--pad) var(--sc-6);
   background: var(--lab-paper-2);
 }
 .inter__num {
-  padding-top: 0.08em;
-}
-.inter__num span {
-  display: block;
+  flex: none;
   font-family: var(--sc-font-display);
   font-weight: 800;
-  font-stretch: 66%;
-  font-size: clamp(9rem, 4rem + 22vw, 26rem);
-  line-height: 0.8;
-  letter-spacing: -0.04em;
+  font-stretch: 70%;
+  font-size: clamp(4rem, 2rem + 7vw, 9.5rem);
+  line-height: 0.74;
+  letter-spacing: -0.02em;
   color: var(--lab-accent);
 }
 .inter__title {
+  max-width: 16ch;
   font-weight: 700;
   font-stretch: 92%;
   font-size: var(--sc-t-3xl);
   line-height: 0.98;
   letter-spacing: -0.035em;
-  max-width: 16ch;
+  text-wrap: balance;
 }
 
 .spread {
   display: grid;
-  grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
   gap: var(--sc-8) clamp(2rem, 5vw, 5.5rem);
   align-items: start;
-  padding: var(--sc-10) var(--pad) var(--sc-10);
+  padding: var(--sc-8) var(--pad) var(--sc-10);
+}
+/* Chapter I: the question beside its answer, and the plate across the whole measure, so 512 bars have room. */
+.spread--over {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-7);
+}
+.spread--over > .spread__text {
+  display: grid;
+  grid-template-columns: minmax(0, 27rem) minmax(0, 34rem);
+  column-gap: clamp(2rem, 5vw, 5.5rem);
+}
+.spread--over > .spread__text > * {
+  grid-column: 2;
+}
+.spread--over > .spread__text > .lede {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+.spread--over > .spread__text > .lede + p {
+  margin-top: 0;
+}
+.spread--over > .plate {
+  position: static;
 }
 /* Chapter II is the peak: its spread holds for over a screen while the page steps down. */
 .spread--wide {
-  grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
   min-height: 250svh;
 }
 .spread--wide > .spread__text {
@@ -325,8 +367,19 @@
 }
 .plate canvas {
   width: 100%;
-  height: auto;
   display: block;
+}
+.plate canvas[data-plate='router'] {
+  aspect-ratio: 1040 / 260;
+}
+.plate canvas[data-plate='matrix'] {
+  aspect-ratio: 2;
+}
+.plate canvas[data-plate='histogram'] {
+  aspect-ratio: 768 / 180;
+}
+.plate canvas[data-plate='bricks'] {
+  aspect-ratio: 720 / 420;
 }
 .plate canvas + canvas {
   margin-top: var(--sc-3);
@@ -416,7 +469,7 @@
 .chapter--dark .inter {
   background: var(--dark-deep);
 }
-.chapter--dark .inter__num span {
+.chapter--dark .inter__num {
   color: #a3adff;
 }
 .chapter--dark :focus-visible {
@@ -513,14 +566,6 @@
   }
   .folio__chapter {
     display: flex;
-    align-items: baseline;
-    gap: var(--sc-2);
-    margin-right: auto;
-    font-size: var(--sc-t-xs);
-  }
-  .folio__num {
-    font-size: var(--sc-t-base);
-    min-height: 0;
   }
   .precision {
     width: 100%;
@@ -542,17 +587,52 @@
     display: none;
   }
   .title {
-    min-height: auto;
-    padding-block: var(--sc-8) var(--sc-9);
+    display: block;
+    min-height: 0;
+    padding: var(--sc-6) 0 var(--sc-8);
   }
-  .title__far {
-    top: 6.5rem;
+  .title > :not(.cover) {
+    margin-inline: var(--sc-gutter);
+  }
+  .title__kicker {
+    margin-block: 0 var(--sc-3);
+  }
+  .title > .cover {
+    display: block;
+    margin-block: var(--sc-5) 0;
+    padding: 0;
+  }
+  .cover canvas {
+    height: clamp(8rem, 24svh, 13rem);
+  }
+  .cover figcaption {
+    padding: var(--sc-2) var(--sc-gutter) 0;
+  }
+  .title__stand {
+    margin-block: var(--sc-5) 0;
+  }
+  .contents {
+    display: block;
   }
   .spread,
-  .spread--wide {
-    grid-template-columns: 1fr;
-    padding-block: var(--sc-8);
+  .spread--over > .spread__text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .spread {
+    gap: var(--sc-7);
+    padding-block: var(--sc-6) var(--sc-9);
     min-height: 0;
+  }
+  .spread--over > .spread__text > *,
+  .spread--over > .spread__text > .lede {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .spread--over > .spread__text > .lede + p {
+    margin-top: var(--sc-5);
+  }
+  .plate canvas[data-plate='router'] {
+    aspect-ratio: 2;
   }
   .spread--wide > .spread__text {
     position: static;
@@ -561,7 +641,7 @@
     position: static;
   }
   .inter {
-    min-height: 56svh;
+    padding-block: var(--sc-9) var(--sc-5);
   }
   .readout dd {
     font-size: var(--sc-t-lg);

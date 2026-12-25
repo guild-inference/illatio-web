@@ -28,9 +28,19 @@ const precisions = [
     <aside class="folio" aria-label="Folio">
       <a class="folio__mark" href={link('labs')}>Guild Labs</a>
       <p class="folio__chapter" aria-live="off">
-        <span class="folio__num" data-folio-num>&nbsp;</span>
+        <span class="folio__num" data-folio-num></span>
         <span class="folio__title" data-folio-title>Research notes</span>
       </p>
+      <nav class="folio__toc" aria-label="Chapters">
+        {
+          chapters.map(([n, id, title]) => (
+            <a href={`#${id}`} data-toc={id}>
+              <span>{n}</span>
+              {title}
+            </a>
+          ))
+        }
+      </nav>
       <fieldset class="precision">
         <legend>Page precision, bits per weight</legend>
         <div class="precision__set">
@@ -51,24 +61,19 @@ const precisions = [
         </div>
         <p class="precision__mode" data-precision-mode>Follows your reading in chapter II.</p>
       </fieldset>
-      <nav class="folio__toc" aria-label="Chapters">
-        {
-          chapters.map(([n, id, title]) => (
-            <a href={`#${id}`}>
-              <span>{n}</span> {title}
-            </a>
-          ))
-        }
-      </nav>
     </aside>
 
     <main id="main" class="paper">
       <section class="title" data-sc-act="flow" data-folio=" |Research notes">
-        <div class="title__far" aria-hidden="true" data-sc-parallax="-1.6">
-          <span>&#123;−1, 0, +1&#125;</span>
-        </div>
         <p class="title__kicker">Research notes from The Guild Inference Project</p>
         <h1 class="title__head">A smaller footprint. <em>A larger possibility.</em></h1>
+        <figure class="cover" data-noscript-hide>
+          <canvas data-plate="cover" aria-hidden="true"></canvas>
+          <figcaption>
+            Seeded sample weights, drawn at <span data-precision-label>16-bit</span>. Set the page
+            precision to redraw them.
+          </figcaption>
+        </figure>
         <p class="title__stand">
           How much intelligence can be built with less? Guild Labs studies the relationship between
           model architecture, numerical representation and the machines that run them.
@@ -87,13 +92,11 @@ const precisions = [
       </section>
 
       <section id="sparse" class="chapter" data-folio="I|Sparse by design">
-        <header class="inter" data-sc-act="flow">
-          <div class="inter__num" data-sc-reveal="up" data-sc-reveal-at="0.12 0.42">
-            <span aria-hidden="true">I</span>
-          </div>
-          <h2 class="inter__title" data-sc-in>Sparse by design</h2>
+        <header class="inter">
+          <span class="inter__num" aria-hidden="true">I</span>
+          <h2 class="inter__title">Sparse by design</h2>
         </header>
-        <div class="spread" data-sc-act="flow">
+        <div class="spread spread--over">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
             <p class="lede">
               How can a Mixture-of-Experts model grow its capacity while the work for each token
@@ -102,9 +105,9 @@ const precisions = [
             <p>
               In a sparse layer a router scores every expert for every token and keeps only the best
               few. Qwen3.8, the model Guild is built around, has
-              <strong><span data-sc-count="0 512">512</span> routed experts</strong> in each of its 48
-              layers and keeps <strong><span data-sc-count="0 10">10</span></strong> of them per token,
-              plus one shared expert.
+              <strong>512 routed experts</strong> in each of its 48 layers and keeps <strong
+                >10</strong
+              > of them per token, plus one shared expert.
             </p>
             <p>
               The rest of the parameters exist, but for that token they do no work. Capacity and
@@ -112,8 +115,13 @@ const precisions = [
               how often, and what a router learns about the machine it runs on.
             </p>
           </div>
-          <figure class="plate" data-sc-parallax="-0.5">
-            <canvas data-plate="router" width="720" height="280" aria-hidden="true"></canvas>
+          <figure class="plate">
+            <canvas data-plate="router" aria-hidden="true"></canvas>
+            <noscript
+              ><p class="note">
+                This plate is drawn in the browser and needs JavaScript.
+              </p></noscript
+            >
             <figcaption>
               <span class="plate__no">Plate 1.</span> One token's router scores for 512 experts, sorted
               from highest. The ten kept are marked. Seeded sample scores, drawn at
@@ -124,13 +132,11 @@ const precisions = [
       </section>
 
       <section id="precision" class="chapter chapter--alt" data-folio="II|Less precision">
-        <header class="inter" data-sc-act="flow">
-          <div class="inter__num" data-sc-reveal="up" data-sc-reveal-at="0.12 0.42">
-            <span aria-hidden="true">II</span>
-          </div>
-          <h2 class="inter__title" data-sc-in>Less precision, more intention</h2>
+        <header class="inter">
+          <span class="inter__num" aria-hidden="true">II</span>
+          <h2 class="inter__title">Less precision, more intention</h2>
         </header>
-        <div class="spread spread--wide" data-sc-act="flow" data-auto-precision>
+        <div class="spread spread--wide" data-auto-precision>
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
             <p class="lede">What does a bit buy?</p>
             <p>
@@ -149,8 +155,13 @@ const precisions = [
             </p>
           </div>
           <figure class="plate plate--matrix">
-            <canvas data-plate="matrix" width="768" height="384" aria-hidden="true"></canvas>
-            <canvas data-plate="histogram" width="768" height="180" aria-hidden="true"></canvas>
+            <canvas data-plate="matrix" aria-hidden="true"></canvas>
+            <canvas data-plate="histogram" aria-hidden="true"></canvas>
+            <noscript
+              ><p class="note">
+                This plate is drawn in the browser and needs JavaScript.
+              </p></noscript
+            >
             <dl class="readout">
               <div>
                 <dt>Precision</dt>
@@ -175,13 +186,11 @@ const precisions = [
       </section>
 
       <section id="local" class="chapter" data-folio="III|Local, by nature">
-        <header class="inter" data-sc-act="flow">
-          <div class="inter__num" data-sc-reveal="up" data-sc-reveal-at="0.12 0.42">
-            <span aria-hidden="true">III</span>
-          </div>
-          <h2 class="inter__title" data-sc-in>Local, by nature</h2>
+        <header class="inter">
+          <span class="inter__num" aria-hidden="true">III</span>
+          <h2 class="inter__title">Local, by nature</h2>
         </header>
-        <div class="spread" data-sc-act="flow">
+        <div class="spread">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
             <p class="lede">
               How should a model change when graphics memory is scarce, system RAM is plentiful and
@@ -204,8 +213,13 @@ const precisions = [
               speed, and none of these figures describe a Guild Labs model.
             </p>
           </div>
-          <figure class="plate plate--bricks" data-sc-parallax="-0.5">
-            <canvas data-plate="bricks" width="720" height="420" aria-hidden="true"></canvas>
+          <figure class="plate plate--bricks">
+            <canvas data-plate="bricks" aria-hidden="true"></canvas>
+            <noscript
+              ><p class="note">
+                This plate is drawn in the browser and needs JavaScript.
+              </p></noscript
+            >
             <dl class="readout readout--bits">
               <div><dt>16-bit</dt><dd data-bits="16">65.19 GiB</dd></div>
               <div><dt>8-bit</dt><dd data-bits="8">32.60 GiB</dd></div>
@@ -221,13 +235,11 @@ const precisions = [
       </section>
 
       <section id="plan" class="chapter chapter--dark" data-folio="IV|The v0 plan">
-        <header class="inter" data-sc-act="flow">
-          <div class="inter__num" data-sc-reveal="up" data-sc-reveal-at="0.12 0.42">
-            <span aria-hidden="true">IV</span>
-          </div>
-          <h2 class="inter__title" data-sc-in>The v0 plan</h2>
+        <header class="inter">
+          <span class="inter__num" aria-hidden="true">IV</span>
+          <h2 class="inter__title">The v0 plan</h2>
         </header>
-        <div class="spread" data-sc-act="flow">
+        <div class="spread">
           <div class="spread__text sc-stack" data-sc-in data-sc-stagger="60">
             <p class="lede">Apprentice, Journeyman and Magistrate.</p>
             <p>
@@ -317,6 +329,9 @@ const precisions = [
     const COLS = 64;
     const ROWS = 32;
     const weights = sampleBlock(COLS, ROWS, 1585);
+    // The cover is one block of sample weights, cut to the shape the layout gives it.
+    const COVER = 96;
+    const coverWeights = sampleBlock(COVER, COVER, 3);
     const scoreRand = seeded(512);
     const scores = new Float32Array(512).map(() => scoreRand());
     // Sharpen so a handful of experts stand out, as a trained router's softmax does.
@@ -335,19 +350,16 @@ const precisions = [
       const c = x.map((v, i) => Math.round(v + (y[i] - v) * t));
       return `rgb(${c[0]},${c[1]},${c[2]})`;
     }
+    /** Sizes the bitmap to the box CSS gives the canvas, so every plate is sharp at any width. */
     function fit(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = canvas.clientWidth || canvas.width;
-      const h = Math.round((w * canvas.height) / canvas.width);
-      if (canvas.dataset.w !== `${w}x${dpr}`) {
-        canvas.dataset.w = `${w}x${dpr}`;
-        canvas.style.height = `${h}px`;
-        canvas.width = Math.round(w * dpr);
-        canvas.height = Math.round(h * dpr);
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
       }
-      const ctx = canvas.getContext('2d')!;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      return ctx;
+      return canvas.getContext('2d')!;
     }
 
     // --- plates --------------------------------------------------------------------------
@@ -383,6 +395,24 @@ const precisions = [
               ? mix(paper(), accent(), Math.min(1, v * 1.6))
               : mix(paper(), ink(), Math.min(1, -v * 1.6));
           ctx.fillRect(c * cw, r * ch, Math.ceil(cw), Math.ceil(ch));
+        }
+    }
+
+    /** The cover fills its box with square cells, so it never stretches: a column on desktop, a band on phones. */
+    function drawCover(canvas: HTMLCanvasElement) {
+      const ctx = fit(canvas);
+      const { width: W, height: H } = canvas;
+      const cell = Math.max(W, H) / (W > H ? 64 : 72);
+      const q = quantize(coverWeights, precision);
+      let max = 0;
+      for (const x of q) max = Math.max(max, Math.abs(x));
+      for (let r = 0; r * cell < H; r++)
+        for (let c = 0; c * cell < W; c++) {
+          const v = q[(r % COVER) * COVER + (c % COVER)] / max;
+          ctx.fillStyle = mix(paper(), v >= 0 ? accent() : ink(), Math.min(1, Math.abs(v) * 1.6));
+          const x = Math.round(c * cell);
+          const y = Math.round(r * cell);
+          ctx.fillRect(x, y, Math.round((c + 1) * cell) - x, Math.round((r + 1) * cell) - y);
         }
     }
 
@@ -435,6 +465,7 @@ const precisions = [
     }
 
     const plates = {
+      cover: document.querySelector<HTMLCanvasElement>('[data-plate="cover"]'),
       router: document.querySelector<HTMLCanvasElement>('[data-plate="router"]'),
       matrix: document.querySelector<HTMLCanvasElement>('[data-plate="matrix"]'),
       histogram: document.querySelector<HTMLCanvasElement>('[data-plate="histogram"]'),
@@ -452,6 +483,7 @@ const precisions = [
         r.checked = r.value === precision;
       });
       const q = quantize(weights, precision);
+      if (plates.cover) drawCover(plates.cover);
       if (plates.router) drawRouter(plates.router);
       if (plates.matrix) drawMatrix(plates.matrix, q);
       if (plates.histogram) drawHistogram(plates.histogram, q);
@@ -513,8 +545,12 @@ const precisions = [
         for (const e of entries) {
           if (!e.isIntersecting) continue;
           const [n, t] = (e.target as HTMLElement).dataset.folio!.split('|');
-          if (num) num.innerHTML = n;
+          if (num) num.textContent = n.trim();
           if (title) title.textContent = t;
+          document.querySelectorAll<HTMLElement>('[data-toc]').forEach((a) => {
+            if (a.dataset.toc === e.target.id) a.setAttribute('aria-current', 'true');
+            else a.removeAttribute('aria-current');
+          });
         }
       },
       { rootMargin: '-45% 0px -50% 0px' },
