@@ -14,7 +14,8 @@ for run in "in 273" "out 318"; do # ffmpeg ends a clip at the first gap and call
     [ -s "$f" ] || { echo "missing: $f" >&2; exit 1; }
   done
 done
-[ "$cut" = desk ] && { gop=8 crf=22 wood=18; } || { gop=5 crf=24 wood=21; }
+# One step coarser and the print on the memory chips goes; the wood loses its grain even earlier.
+[ "$cut" = desk ] && { gop=8 crf=24 wood=19; } || { gop=5 crf=25 wood=22; }
 # The night a little more open than it was rendered; the morning stays as it is.
 grade="format=gbrp16le,curves=all='0/0 0.10/0.125 0.25/0.315 0.5/0.58 0.8/0.84 1/1'"
 
@@ -25,7 +26,7 @@ still() { # input filter name quality
 clip() { # name run first last [quality]
   ffmpeg -v error -y -framerate 30 -start_number "$3" -i "$frames/$2_%04d.png" -frames:v $(($4 - $3 + 1)) \
     -vf "$grade,scale=out_color_matrix=bt709:out_range=tv:sws_dither=ed,format=yuv420p" -an -c:v libx264 -profile:v high \
-    -preset slow -crf ${5:-$crf} -g $gop -keyint_min $gop -sc_threshold 0 -bf 0 \
+    -preset veryslow -crf ${5:-$crf} -g $gop -keyint_min $gop -sc_threshold 0 -bf 0 \
     -x264-params "aq-mode=3:aq-strength=0.9:deblock=-1,-1" -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
     -movflags +faststart "$out/$1-$cut.mp4"
 }
