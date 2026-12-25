@@ -1,23 +1,56 @@
-/* illatio.dev: a typographic poster. Type is the imagery; the expert field is the one picture. */
+/* illatio.dev: a typographic poster around one object. Type on the left, the block of 512 experts on the right. */
 /* Neutrals come from the shared tokens in base.css; this site sets only its accent. */
 .site-illatio {
   --sc-accent: #ff6a1f;
   --sc-accent-ink: #120a05;
   --hot: var(--sc-accent);
   --dim: color-mix(in oklab, var(--sc-ink) 8%, transparent);
+  /* Every section, the shared nav and the shared footer start on one left edge, at any width. */
+  --sc-maxw: 100%;
+  --sc-gutter: max(clamp(1.25rem, 5vw, 5.5rem), calc((100vw - 100rem) / 2));
+  /* The shared top nav's real height, so the first screen ends at the fold. */
+  --nav: 3.45rem;
+  /* Three steps of display type. The headline is the first; nothing but the block is bigger. */
+  --display-1: clamp(3.6rem, 0.8rem + 10.4vw, 13.5rem);
+  --display-2: clamp(2.9rem, 1rem + 5.3vw, 7rem);
+  --display-3: clamp(2.1rem, 1.2rem + 2.7vw, 4rem);
+}
+@media (max-width: 640px) {
+  .site-illatio {
+    --nav: 4.75rem;
+  }
+}
+@media (max-width: 330px) {
+  .site-illatio {
+    --nav: 7.7rem;
+  }
 }
 
 .poster h1,
-.poster h2 {
+.poster h2,
+.poster h3,
+.quiet__lede {
   font-family: var(--sc-font-display);
+  font-weight: 800;
+  font-stretch: 78%;
+  letter-spacing: -0.038em;
+  word-spacing: 0.06em;
+}
+.poster h1,
+.poster h2,
+.poster h3 {
   margin: 0;
+}
+.hot {
+  color: var(--hot);
 }
 
 /* ---------------------------------------------------------------- field -- */
 .field {
   display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-columns: repeat(var(--cols, 32), 1fr);
   gap: var(--gap, 4px);
+  width: 100%;
 }
 .field > i {
   display: block;
@@ -26,69 +59,102 @@
   background: var(--dim);
   transition: background-color 180ms var(--sc-ease-out);
 }
+/* The ten of the current word are full colour and stand a little larger; earlier words leave a paler trace. */
 .field > i.is-on {
   background: var(--hot);
+  box-shadow: 0 0 0 1.5px var(--hot);
 }
 .field > i.is-heat.h1 {
-  background: color-mix(in oklab, var(--hot) 22%, transparent);
+  background: color-mix(in oklab, var(--hot) 52%, transparent);
 }
 .field > i.is-heat.h2 {
-  background: color-mix(in oklab, var(--hot) 38%, transparent);
+  background: color-mix(in oklab, var(--hot) 66%, transparent);
 }
 .field > i.is-heat.h3 {
-  background: color-mix(in oklab, var(--hot) 54%, transparent);
+  background: color-mix(in oklab, var(--hot) 80%, transparent);
 }
 
-/* ----------------------------------------------------------------- hero -- */
-.hero__stage {
+/* ---------------------------------------------------------------- block -- */
+/* A slot is the room the layout gives the block. It holds the 2D field, and the 3D block is fitted to it. */
+.slot {
   display: grid;
-  grid-template-rows: 1fr auto;
-  padding: clamp(1.25rem, 3vh, 2rem) var(--sc-gutter) clamp(1.5rem, 6vh, 3.5rem);
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
 }
-.hero__far {
+.flight {
+  position: relative;
+}
+.flight > section {
+  position: relative;
+  z-index: 1;
+}
+.flight__track {
   position: absolute;
-  right: -3vw;
-  bottom: -18vh;
+  inset: 0 0 calc(100svh - 100lvh);
   z-index: 0;
   pointer-events: none;
 }
-.hero__far span {
+.flight__view {
+  position: sticky;
+  top: 0;
+  height: 100lvh;
+  overflow: clip;
+}
+.flight__view canvas,
+.close__view canvas {
   display: block;
-  font-family: var(--sc-font-display);
-  font-weight: 800;
-  font-stretch: 70%;
-  font-size: min(58vw, 105vh);
-  line-height: 0.8;
-  letter-spacing: -0.04em;
-  color: transparent;
-  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--sc-ink) 13%, transparent);
+  width: 100%;
+  height: 100%;
+  max-width: none;
 }
-.hero__band {
-  position: absolute;
-  inset-inline: var(--sc-gutter);
-  top: 47%;
-  z-index: 1;
+.is-3d .field {
+  display: none;
 }
-.field--band {
-  --cols: 64;
-  --gap: 5px;
+/* Until the page script has chosen 3D or 2D, hold the field back so it does not flash. If the script never arrives,
+   show it, and show the copy that waits for the engine. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .poster:not(.is-3d, .is-flat) .field {
+    animation: field-late 400ms 3s both;
+  }
 }
-.field--band > i:not(.is-on) {
-  background: color-mix(in oklab, var(--sc-ink) 7%, transparent);
+@keyframes field-late {
+  from {
+    opacity: 0;
+  }
+}
+html:not(.sc-ready) :is([data-sc-cue], [data-sc-in], [data-sc-stagger] > *) {
+  animation: copy-late 400ms 3s forwards;
+}
+@keyframes copy-late {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .field {
+    forced-color-adjust: none;
+  }
 }
 
+/* ----------------------------------------------------------------- hero -- */
+.hero .hero__stage {
+  height: calc(100svh - var(--nav));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(46vw, 82svh));
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: var(--sc-6);
+  padding: clamp(1.25rem, 3vh, 2.5rem) var(--sc-gutter) clamp(1.5rem, 5vh, 3rem);
+}
 .hero__title {
   position: relative;
   z-index: 2;
+  grid-area: 1 / 1 / 2 / -1;
   align-self: center;
-  margin-top: -4vh;
-  font-weight: 800;
-  font-stretch: 78%;
-  font-size: clamp(3.6rem, 1rem + 11.4vw, 14rem);
-  line-height: 0.84;
-  letter-spacing: -0.045em;
-  transform-origin: 0 60%;
-  transform: scale(calc(1 - var(--sc-p, 0) * 0.07));
+  justify-self: start;
+  font-size: var(--display-1);
+  line-height: 0.85;
 }
 .hero__line {
   display: block;
@@ -97,21 +163,20 @@
 .hero__line + .hero__line {
   animation-delay: 90ms;
 }
-.hot {
-  color: var(--hot);
-}
 @keyframes line-in {
   from {
     opacity: 0;
     transform: translate3d(0, 0.16em, 0);
   }
 }
+.hero__slot {
+  grid-area: 1 / 2;
+}
 .hero__foot {
-  position: relative;
-  z-index: 3;
+  grid-area: 2 / 1;
   display: flex;
   align-items: end;
-  gap: var(--sc-6);
+  gap: var(--sc-5) var(--sc-6);
   flex-wrap: wrap;
 }
 .hero__sub {
@@ -123,24 +188,23 @@
   text-wrap: pretty;
 }
 .hero__caption {
-  position: absolute;
-  z-index: 3;
-  right: var(--sc-gutter);
-  bottom: clamp(1.5rem, 6vh, 3.5rem);
-  max-width: 26ch;
+  grid-area: 2 / 2;
+  align-self: end;
+  justify-self: end;
+  max-width: 34ch;
   margin: 0;
-  font-family: var(--sc-font-mono);
-  font-size: var(--sc-t-xs);
+  font-size: var(--sc-t-sm);
   line-height: 1.5;
   color: var(--sc-ink-soft);
   text-align: right;
+  text-wrap: pretty;
 }
 
 .cta {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-2);
-  padding: 0.85rem 1.35rem;
+  min-height: 2.9rem;
+  padding: 0.7rem 1.35rem;
   background: var(--hot);
   color: var(--sc-accent-ink);
   font-weight: 600;
@@ -160,61 +224,87 @@
 
 /* ---------------------------------------------------------------- quiet -- */
 .quiet {
-  padding-block: clamp(4rem, 14vh, 8rem);
+  padding: clamp(5rem, 24vh, 14rem) var(--sc-gutter) clamp(5rem, 26vh, 15rem);
 }
 .quiet__text {
-  max-width: 36ch;
-  margin-left: auto;
-  margin-right: 8vw;
+  max-width: 27rem;
   color: var(--sc-ink-soft);
 }
-.quiet__lede {
+.quiet__text > p {
+  max-width: 46ch;
+  margin: var(--sc-5) 0 0;
+  text-wrap: pretty;
+}
+.quiet__text > .quiet__lede {
+  max-width: 15ch;
+  margin: 0;
+  font-size: var(--display-3);
+  line-height: 0.98;
   color: var(--sc-ink);
-  font-size: var(--sc-t-lg);
-  line-height: 1.4;
-  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
 
 /* ----------------------------------------------------------------- peak -- */
 .peak__stage {
   display: grid;
-  grid-template-columns: minmax(18rem, 0.8fr) 2fr;
-  gap: clamp(1.5rem, 4vw, 4.5rem);
-  align-items: center;
-  padding: clamp(1.5rem, 5vh, 3.5rem) var(--sc-gutter);
+  grid-template-columns: minmax(18rem, 25rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: clamp(1rem, 3vw, 3rem);
+  padding: clamp(2rem, 8vh, 5rem) var(--sc-gutter) clamp(1.25rem, 4vh, 2.5rem);
 }
 .peak__title {
-  font-weight: 800;
-  font-stretch: 78%;
-  font-size: clamp(3rem, 1rem + 5.6vw, 7.5rem);
-  line-height: 0.86;
-  letter-spacing: -0.045em;
+  font-size: var(--display-2);
+  line-height: 0.88;
+  white-space: nowrap;
 }
 .peak__beats {
   display: grid;
-  margin-top: var(--sc-6);
-  min-height: 7.5em;
+  margin-top: var(--sc-5);
 }
 .peak__beats > p {
   grid-area: 1 / 1;
   margin: 0;
-  max-width: 30ch;
+  max-width: 29ch;
   font-size: var(--sc-t-lg);
   line-height: 1.38;
   text-wrap: pretty;
 }
+/* The block turns above the instrument, never behind its words, so it takes the stage's top padding as well. */
+.peak__slot {
+  grid-area: 1 / 2;
+  margin: calc(1rem - clamp(2rem, 8vh, 5rem)) 0 var(--sc-2);
+}
+.peak__slot > .field {
+  width: min(100%, 100svh);
+}
+.is-dense .peak__slot > .field > i.is-on {
+  background: color-mix(in oklab, var(--sc-ink) 62%, transparent);
+  box-shadow: none;
+}
+/* The instrument: the sentence being routed, what it has touched, your own word, and what is honest about it. */
+.peak__panel {
+  grid-area: 2 / 1 / 3 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(20rem, 1fr) minmax(0, 24rem);
+  gap: var(--sc-4) clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+}
 .peak__tokens {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.15em 0.4em;
-  margin: var(--sc-6) 0 0;
+  gap: 0 0.26em;
+  margin: 0;
   font-family: var(--sc-font-display);
   font-weight: 700;
-  font-stretch: 85%;
-  font-size: var(--sc-t-xl);
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  color: color-mix(in oklab, var(--sc-ink) 46%, var(--sc-canvas));
+  font-stretch: 86%;
+  font-size: clamp(1.45rem, 0.9rem + 2.3vw, 3.4rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: color-mix(in oklab, var(--sc-ink) 57%, var(--sc-canvas));
+}
+.peak__tokens > span {
+  transition: color 180ms var(--sc-ease-out);
 }
 .peak__tokens .is-past {
   color: var(--sc-ink);
@@ -223,135 +313,85 @@
   color: var(--hot);
 }
 .peak__count {
-  margin: var(--sc-2) 0 0;
-  font-family: var(--sc-font-mono);
+  margin: 0;
+  min-width: 15.5em;
+  line-height: 2.75rem;
   font-size: var(--sc-t-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--sc-ink-soft);
 }
 .peak__count span {
+  font-weight: 600;
   color: var(--sc-ink);
 }
 .peak__try {
-  margin-top: var(--sc-6);
+  display: grid;
+  grid-template-columns: auto minmax(0, 16rem);
+  align-items: center;
+  justify-content: start;
+  gap: var(--sc-1) var(--sc-4);
 }
 .peak__try label {
-  display: block;
   font-size: var(--sc-t-sm);
   color: var(--sc-ink-soft);
-  margin-bottom: var(--sc-2);
 }
 .peak__try input {
-  width: min(100%, 18rem);
-  padding: 0.6rem 0.8rem;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.8rem;
   background: var(--sc-surface);
-  border: 1px solid var(--sc-hairline-strong);
+  border: 1px solid color-mix(in oklab, var(--sc-ink) 42%, transparent);
   border-radius: var(--sc-r-sm);
-  font-family: var(--sc-font-mono);
-  font-size: var(--sc-t-base);
   box-shadow: var(--sc-edge);
 }
 .peak__try input::placeholder {
-  color: color-mix(in oklab, var(--sc-ink) 50%, transparent);
-}
-.peak__try input:focus-visible {
-  outline-offset: 2px;
+  color: var(--sc-ink-soft);
+  opacity: 1;
 }
 .peak__result {
-  min-height: 1.5em;
-  margin: var(--sc-2) 0 0;
-  font-family: var(--sc-font-mono);
+  grid-column: 1 / -1;
+  min-height: 3em;
+  margin: 0;
   font-size: var(--sc-t-xs);
+  line-height: 1.5;
   color: var(--sc-ink-soft);
 }
-
-.peak__board {
-  justify-self: center;
-  width: min(100%, calc((100svh - 9rem) * 2));
-}
-.field--peak {
-  --cols: 32;
-  --gap: clamp(3px, 0.4vw, 6px);
-}
-.is-dense .field--peak > i.is-on {
-  background: color-mix(in oklab, var(--sc-ink) 62%, transparent);
+.peak__note {
+  margin: 0;
+  font-size: var(--sc-t-sm);
+  line-height: 1.5;
+  color: var(--sc-ink-soft);
+  text-wrap: pretty;
 }
 .peak__shared {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-3);
-  margin: var(--sc-4) 0 0;
-  font-size: var(--sc-t-sm);
-  color: var(--sc-ink-soft);
+  display: block;
+  margin-bottom: var(--sc-1);
 }
 .peak__shared i {
-  width: 2.2rem;
-  height: 0.9rem;
+  display: inline-block;
+  width: 1.8rem;
+  height: 0.45rem;
+  margin-right: 0.4em;
+  vertical-align: 0.1em;
   border-radius: 1.5px;
   background: var(--sc-ink);
 }
-.peak__note {
-  margin: var(--sc-2) 0 0;
-  font-size: var(--sc-t-xs);
-  color: var(--sc-ink-soft);
-}
 
 /* ----------------------------------------------------------- properties -- */
-.prop {
-  padding-block: clamp(3rem, 9vh, 7rem);
-}
-.prop__grid {
-  display: grid;
-  grid-template-columns: 1fr minmax(16rem, 26rem);
-  align-items: end;
-  gap: var(--sc-5) var(--sc-8);
-}
-.prop__word {
-  padding-block: 0.06em 0.12em;
-}
-.prop__word h2 {
-  font-weight: 800;
-  font-stretch: 72%;
-  font-size: clamp(5.5rem, 1rem + 22vw, 26rem);
-  line-height: 0.8;
-  letter-spacing: -0.05em;
-}
-.prop--labs .prop__grid {
-  grid-template-columns: minmax(16rem, 26rem) 1fr;
-}
-.prop--labs .prop__word {
-  order: 2;
-  text-align: right;
-}
-/* Illatio: one short, quiet section. The hosted version is parked. */
-.illatio {
-  padding-block: clamp(3rem, 9vh, 6rem);
-}
-.illatio__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
-  gap: var(--sc-3) var(--sc-8);
-  align-items: baseline;
-  border-top: 1px solid var(--sc-hairline);
-  padding-top: var(--sc-6);
-}
-.illatio h2 {
-  font-weight: 800;
-  font-stretch: 78%;
-  font-size: var(--sc-t-3xl);
-  line-height: 0.9;
-  letter-spacing: -0.045em;
-  color: transparent;
-  -webkit-text-stroke: 1.5px var(--sc-ink);
-}
-.illatio p {
-  max-width: 40ch;
-  margin: 0;
-  font-size: var(--sc-t-lg);
-  color: var(--sc-ink-soft);
+.word {
+  font-size: var(--display-2);
+  line-height: 0.88;
 }
 .prop__text {
-  padding-bottom: 1.2vw;
+  max-width: 27rem;
   color: var(--sc-ink-soft);
+}
+.prop__text > * {
+  margin-block: 0;
+  text-wrap: pretty;
+}
+.prop__text > * + * {
+  margin-top: var(--sc-4);
 }
 .prop__status {
   color: var(--sc-ink);
@@ -359,6 +399,7 @@
 }
 .prop__link {
   display: inline-block;
+  padding-block: var(--sc-1);
   color: var(--hot);
   font-weight: 600;
   text-decoration: underline;
@@ -368,49 +409,129 @@
   text-decoration-color: currentColor;
 }
 
-/* ---------------------------------------------------------------- rules -- */
-/* Three working rules arrive one by one and stay, so the act ends as one composed sheet. */
-.rules__stage {
+.guild__stage {
   display: grid;
-  grid-template-rows: 1fr auto 1fr;
-  align-content: center;
-  gap: clamp(1.5rem, 5vh, 3.5rem);
-  padding: clamp(2rem, 8vh, 5rem) var(--sc-gutter);
+  grid-template-columns: minmax(18rem, 27rem) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto 1.2fr;
+  gap: var(--sc-5) clamp(1.5rem, 5vw, 5rem);
+  padding: clamp(1.5rem, 6vh, 4rem) var(--sc-gutter) clamp(1.5rem, 5vh, 3rem);
 }
-.rule {
-  max-width: 82rem;
+.guild__stage > .word {
+  grid-area: 2 / 1;
 }
-.rule--a {
-  align-self: end;
+.guild__stage > .prop__text {
+  grid-area: 3 / 1;
 }
-.rule--b {
-  justify-self: end;
-  text-align: right;
-}
-.rule__big {
+.guild__map {
+  grid-area: 1 / 2 / -1 / 3;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--sc-4);
   margin: 0;
-  font-family: var(--sc-font-display);
-  font-weight: 800;
-  font-stretch: 76%;
-  font-size: clamp(2.8rem, 1rem + 7.4vw, 9.5rem);
-  line-height: 0.86;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
 }
-.rule--b .rule__big {
-  font-size: clamp(2.2rem, 0.8rem + 4.6vw, 6rem);
-  font-stretch: 100%;
-  font-weight: 700;
-  color: var(--hot);
+.guild__map figcaption {
+  justify-self: end;
+  font-size: var(--sc-t-sm);
+  color: var(--sc-ink-soft);
 }
-.rule__small {
-  max-width: 40ch;
-  margin: var(--sc-4) 0 0;
+.tiers {
+  --gap: 3px;
+  position: relative;
+  align-content: center;
+  gap: var(--sc-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tiers li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 30rem);
+  gap: var(--sc-4);
+  align-items: start;
+}
+.tiers__name {
+  font-size: var(--sc-t-sm);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.is-3d .tiers li {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  opacity: 0;
+}
+.is-3d .tiers .field {
+  display: none;
+}
+.is-3d .tiers__name {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-3);
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.is-3d .tiers__name::before {
+  content: '';
+  width: clamp(1rem, 3vw, 3rem);
+  height: 1px;
+  background: var(--sc-hairline-strong);
+}
+
+/* The second half is rows on two edges: what it is on the left, what it means on the right. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem);
+  gap: var(--sc-4) clamp(1.5rem, 5vw, 5rem);
+}
+.labs-prop {
+  align-items: start;
+  padding: clamp(6rem, 22vh, 13rem) var(--sc-gutter) clamp(4rem, 14vh, 8rem);
+}
+.labs-prop .prop__status {
+  margin-top: 0.4rem;
+}
+
+/* Illatio: one short, quiet row. The hosted version is parked. */
+.illatio {
+  padding-inline: var(--sc-gutter);
+}
+.illatio > .row {
+  align-items: baseline;
+  padding-block: var(--sc-6);
+  border-block: 1px solid var(--sc-hairline);
+}
+.illatio h2 {
+  font-size: var(--sc-t-2xl);
+  line-height: 0.95;
+}
+.illatio p {
+  margin: 0;
   color: var(--sc-ink-soft);
   text-wrap: pretty;
 }
-.rule--b .rule__small {
-  margin-left: auto;
+
+/* ---------------------------------------------------------------- rules -- */
+/* Three working rules, one line each, with what they commit us to beside them. */
+.rules {
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  gap: clamp(2.5rem, 9vh, 6rem);
+  padding: clamp(5rem, 14vh, 9rem) var(--sc-gutter);
+}
+.rule {
+  align-items: end;
+}
+.rule__big {
+  margin: 0;
+  font-size: var(--display-2);
+  line-height: 0.9;
+  text-wrap: balance;
+}
+.rule__small {
+  margin: 0;
+  color: var(--sc-ink-soft);
+  text-wrap: pretty;
 }
 
 /* ---------------------------------------------------------------- close -- */
@@ -421,140 +542,293 @@
   --dim: color-mix(in oklab, var(--sc-ink) 9%, transparent);
   position: relative;
   z-index: 4;
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
+  gap: var(--sc-7) clamp(1.5rem, 5vw, 5rem);
+  align-items: center;
+  padding: clamp(3rem, 9vh, 6rem) var(--sc-gutter);
   background: var(--sc-canvas);
-  padding-block: clamp(4rem, 12vh, 7rem);
-  display: flex;
 }
-.close__inner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sc-6);
+.close__view {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.close__text,
+.trace {
+  position: relative;
 }
 .close__lede {
-  max-width: 38ch;
-  margin: 0;
-  font-size: var(--sc-t-lg);
-  line-height: 1.4;
-  letter-spacing: -0.012em;
+  font-size: var(--display-3);
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.close .cta {
+  margin-top: var(--sc-6);
 }
 .close__links {
-  max-width: 54ch;
-  margin: 0;
+  max-width: 38ch;
+  margin: var(--sc-5) 0 0;
   color: var(--sc-ink-soft);
+  text-wrap: pretty;
 }
 .close__links a {
   color: var(--sc-ink);
 }
-.close__cta {
-  font-weight: 650;
-  color: var(--hot) !important;
-  text-decoration-thickness: 2px;
-}
 .trace {
-  margin: var(--sc-4) 0 0;
-  max-width: 40rem;
-}
-.field--trace {
-  --cols: 64;
-  --gap: 2px;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--sc-4);
+  margin: 0;
 }
 .trace figcaption {
-  margin-top: var(--sc-3);
-  font-size: var(--sc-t-xs);
+  justify-self: end;
+  max-width: 34ch;
+  font-size: var(--sc-t-sm);
+  line-height: 1.5;
   color: var(--sc-ink-soft);
+  text-align: right;
+  text-wrap: pretty;
 }
 .trace figcaption span {
   color: var(--sc-ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-/* --------------------------------------------------------------- mobile -- */
+
+/* --------------------------------------------------------------- phones -- */
 @media (max-width: 860px) {
-  .hero__title {
-    font-size: clamp(3.1rem, 0.4rem + 15.5vw, 7rem);
-    margin-top: 0;
-  }
-  .hero__band {
-    top: auto;
-    bottom: 34vh;
-  }
-  .field--band {
-    --cols: 32;
+  .field {
     --gap: 3px;
   }
-  .hero__caption {
-    display: none;
-  }
-  .hero__far {
-    bottom: -6vh;
-    right: -10vw;
-  }
-  .hero__far span {
-    font-size: 88vw;
-  }
-  .quiet__text {
-    margin-right: 0;
-  }
-  .illatio__inner {
+  .hero .hero__stage {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    padding-block: var(--sc-5) var(--sc-5);
   }
-  .peak__stage {
-    grid-template-columns: 1fr;
-    align-content: start;
+  .hero__title {
+    grid-area: 1 / 1;
+    font-size: clamp(3rem, 0.2rem + 15.6vw, 7rem);
+  }
+  .hero__slot {
+    grid-area: 2 / 1;
+  }
+  .hero__caption {
+    grid-area: 3 / 1;
+    justify-self: start;
+    max-width: none;
+    margin-bottom: var(--sc-4);
+    text-align: left;
+  }
+  .hero__foot {
+    grid-area: 4 / 1;
     gap: var(--sc-4);
   }
+  .hero__sub {
+    font-size: var(--sc-t-base);
+    line-height: 1.45;
+  }
+
+  .quiet {
+    padding-block: 26vh 34vh;
+  }
+
+  .peak__stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    row-gap: var(--sc-3);
+    padding-block: var(--sc-5) var(--sc-4);
+  }
   .peak__beats {
-    margin-top: var(--sc-3);
+    margin-top: var(--sc-2);
     min-height: 5.6em;
   }
   .peak__beats > p {
+    max-width: 46ch;
     font-size: var(--sc-t-base);
+    line-height: 1.4;
+  }
+  .peak__slot {
+    grid-area: 2 / 1;
+    margin: 0;
+  }
+  .peak__panel {
+    grid-area: 3 / 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sc-1);
   }
   .peak__tokens {
-    margin-top: var(--sc-2);
-    font-size: var(--sc-t-lg);
+    font-size: clamp(1rem, 5.75vw, 2.6rem);
+  }
+  .peak__count {
+    line-height: 1.6;
+  }
+  .peak__note {
+    font-size: 0.8125rem;
+  }
+  /* The key runs on into the note it belongs to. */
+  .peak__shared {
+    display: inline;
+  }
+  .peak__shared::after {
+    content: '.';
   }
   .peak__try {
-    display: none;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-top: var(--sc-1);
   }
-  .peak__board {
-    width: min(100%, calc((100svh - 22rem) * 2));
+  .peak__result {
+    min-height: 0;
   }
-}
-@media (max-width: 860px) and (min-height: 640px) {
-  /* Tall phones: the field turns portrait so it fills the screen below the copy. */
-  .field--peak {
-    --cols: 16;
+
+  .guild__stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--sc-4);
+    padding-block: var(--sc-6) var(--sc-5);
   }
-  .peak__board {
-    width: min(100%, calc((100svh - 21rem) / 2));
+  .guild__stage > .word {
+    grid-area: 1 / 1;
   }
-}
-@media (max-width: 860px) {
-  .peak__note {
-    display: none;
+  .guild__map {
+    grid-area: 2 / 1;
+    gap: var(--sc-2);
+    margin: 0;
   }
-  .prop__grid,
-  .prop--labs .prop__grid {
-    grid-template-columns: 1fr;
+  .guild__map figcaption {
+    justify-self: start;
+    font-size: var(--sc-t-xs);
   }
-  .prop--labs .prop__word {
-    order: 0;
+  .tiers li {
+    grid-template-columns: 5.6rem minmax(0, 1fr);
+    width: 100%;
   }
-  .rules__stage {
+  .is-3d .tiers li {
+    width: auto;
+  }
+  .is-3d .tiers__name {
+    gap: var(--sc-2);
+    font-size: 0.8rem;
+  }
+  .is-3d .tiers__name::before {
+    width: 0.6rem;
+  }
+
+  .row,
+  .close {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .labs-prop {
+    padding-block: 7rem 5rem;
+  }
+  .rules {
+    gap: var(--sc-7);
+    min-height: 100lvh;
+  }
+  .close {
+    grid-template-rows: auto minmax(20rem, 1fr);
+    align-items: start;
     gap: var(--sc-5);
+    padding-block: var(--sc-8) var(--sc-7);
   }
-  .rule__small {
-    font-size: var(--sc-t-sm);
+  .close__links {
+    margin-top: var(--sc-5);
+    font-size: var(--sc-t-base);
+  }
+  .trace figcaption {
+    justify-self: start;
+    max-width: none;
+    text-align: left;
+  }
+}
+
+/* Small phones: the same first screen, tighter, so the block keeps its size. */
+@media (max-width: 860px) and (max-height: 700px) {
+  .hero .hero__stage {
+    padding-block: var(--sc-3) var(--sc-4);
+  }
+  .hero__caption {
+    margin-bottom: var(--sc-3);
+  }
+  .hero__sub {
+    line-height: 1.38;
+  }
+  .hero__foot {
+    gap: var(--sc-3);
+  }
+  .peak__stage {
+    row-gap: var(--sc-1);
+    padding-block: var(--sc-4) var(--sc-3);
+  }
+  .peak__beats {
+    min-height: 0;
+  }
+  .guild__stage {
+    gap: var(--sc-3);
+    padding-block: var(--sc-4) var(--sc-3);
+  }
+  .guild__stage .prop__text {
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .guild__stage .prop__text > * + * {
+    margin-top: var(--sc-2);
+  }
+}
+
+/* Too short to pin (a phone on its side, or a page zoomed to 200%): every section simply scrolls past, with the 2D
+   field, and nothing is cut off. */
+@media (max-height: 520px) {
+  .hero,
+  .peak,
+  .guild {
+    height: auto !important;
+  }
+  .hero .hero__stage,
+  .peak__stage.sc-stage,
+  .guild__stage.sc-stage {
+    position: relative;
+    height: auto;
+    overflow: visible;
+  }
+  .hero__slot,
+  .peak__slot {
+    min-height: 16rem;
+    margin-block: var(--sc-4);
+  }
+  .peak__beats > p {
+    grid-area: auto;
+    margin-bottom: var(--sc-3);
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .flight__track,
+  .close__view {
+    display: none;
+  }
+  .is-3d .field {
+    display: grid;
+  }
+  .is-3d .tiers li {
+    position: static;
+    display: grid;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .is-3d .tiers__name {
+    transform: none;
+  }
+  .is-3d .tiers__name::before {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hero__line {
     animation: none;
-  }
-  .hero__title {
-    transform: none;
   }
 }
 
@@ -579,8 +853,6 @@
   -webkit-text-stroke: 1.5px color-mix(in oklab, var(--sc-ink) 30%, transparent);
 }
 .lost__title {
-  font-weight: 800;
-  font-stretch: 78%;
   font-size: var(--sc-t-3xl);
   line-height: 0.9;
   letter-spacing: -0.04em;
@@ -593,11 +865,7 @@
 .lost__links a {
   color: var(--sc-ink);
 }
-.lost .close__cta {
-  color: var(--hot) !important;
-}
-
-/* The shared top nav sits above the first screen, so the hero stage is shorter by its height. */
-.hero .hero__stage {
-  height: calc(100svh - 3rem);
+.lost .lost__cta {
+  color: var(--hot);
+  font-weight: 650;
 }

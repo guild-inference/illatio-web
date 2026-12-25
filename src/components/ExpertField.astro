@@ -2,10 +2,17 @@
 interface Props {
   class?: string;
   id?: string;
+  /** Cells to draw. The whole layer has 512 experts; the Guild section draws it in three parts. */
+  count?: number;
+  /** Index of the first cell, when a field is one part of the layer. */
+  from?: number;
+  /** Experts already lit in the HTML, so the picture is true before any script runs. */
+  on?: number[];
 }
-const { class: className = '', id } = Astro.props;
+const { class: className = '', id, count = 512, from = 0, on = [] } = Astro.props;
+const lit = new Set(on);
 ---
 
 <div class={`field ${className}`} id={id} data-field aria-hidden="true">
-  {Array.from({ length: 512 }, () => <i />)}
+  {Array.from({ length: count }, (_, i) => <i class={lit.has(from + i) ? 'is-on' : undefined} />)}
 </div>

@@ -28,9 +28,12 @@ for (const width of [1440, 390, 320])
     });
   }
 
+// The 2D field is the state for reduced motion, and for browsers without WebGL. e2e/scene.spec.ts covers the 3D block.
 test('home: skip link, and routing your own word', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
+  await expect(page.locator('canvas')).toHaveCount(0);
   await page.keyboard.press('Tab');
   await expect(page.getByText('Skip to content')).toBeFocused();
   await page.locator('#sparse').scrollIntoViewIfNeeded();
@@ -72,6 +75,43 @@ test('every cue is readable with JavaScript off', async ({ browser }) => {
   await expect(page.locator('#illatio')).toContainText('Parked');
   await context.close();
 });
+
+test('home: without JavaScript nothing is dead or untrue', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(page.locator('#hero-field > i.is-on')).toHaveCount(10);
+  await expect(page.locator('#peak-field > i.is-on')).toHaveCount(10);
+  await expect(page.locator('#route-note')).toContainText('not a trained router');
+  for (const dead of ['.peak__count', '.peak__try', '.trace'])
+    await expect(page.locator(dead)).toBeHidden();
+  await context.close();
+});
+
+// A phone on its side and a laptop page zoomed to 200%: too short to pin, so everything must simply scroll past.
+for (const [width, height] of [
+  [844, 390],
+  [720, 394],
+])
+  test(`home: nothing is cut off at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
+    const clipped = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-sc-stage]')].flatMap((stage) => {
+        const box = stage.getBoundingClientRect();
+        return [...stage.querySelectorAll('h1, h2, p, a, input, figcaption, .field')]
+          .filter((el) => el.getClientRects().length && getComputedStyle(el).opacity !== '0')
+          .filter((el) => el.getBoundingClientRect().bottom > box.bottom + 1)
+          .map((el) => (el.textContent || el.className).trim().slice(0, 40));
+      }),
+    );
+    expect(clipped).toEqual([]);
+    await expect(page.locator('#peak-field')).toBeVisible();
+    await expect(page.locator('#peak-field > i.is-on')).toHaveCount(10);
+    for (const beat of await page.locator('.peak__beats > p').all())
+      await expect(beat).toHaveCSS('opacity', '1');
+  });
 
 test('the shared nav and footer carry no Cloud entry', async ({ page }) => {
   for (const route of ['/', '/labs/']) {
