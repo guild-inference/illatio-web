@@ -611,7 +611,6 @@ def frame_metal():
 # ------------------------------------------------------------------------------------------------- geometry
 PITCH, CELL, RIM = 1.125, 1.045, 0.30           # millimetres: 32 x 16 pitches are 36 x 18, the rim of pads lies outside them
 SLIM = 0.94                                     # cells beside the wide channels, between blocks of 64, are this much narrower
-WIDE = PITCH - CELL + CELL * (1 - SLIM) * 2     # which leaves a channel this wide
 UM = MM / 1000
 
 

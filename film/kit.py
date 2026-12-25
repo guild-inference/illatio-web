@@ -1,4 +1,4 @@
-"""Shared kit for the illatio film: units, materials, small parts and test renders. Everything is made in code.
+"""Shared kit for the illatio film: units, materials, basic shapes and rendering. Everything is made in code.
 
 1 Blender unit = 10 cm, so use MM and CM for real sizes. Z is up. No downloads, no stock models, no photo textures.
 """
@@ -30,10 +30,12 @@ def reset():
     s.unit_settings.scale_length = 0.1
     bpy.ops.preferences.addon_enable(module="cycles")
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "METAL"
+    offered = [t[0] for t in prefs.get_device_types(bpy.context)]
+    kind = next((t for t in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI") if t in offered), "NONE")
+    prefs.compute_device_type = kind
     prefs.get_devices()
     for d in prefs.devices:
-        d.use = d.type == "METAL"
+        d.use = d.type == kind
     # Kernels specialised per scene render a little faster but take minutes to compile each time the scene changes.
     prefs.kernel_optimization_level = os.environ.get("FILM_KERNELS", "OFF")
     s.render.engine = "CYCLES"
@@ -89,11 +91,6 @@ def pivot(name, col=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0)):
     e = bpy.data.objects.new(name, None)
     e.empty_display_size = 0.1
     return put(e, col, parent, loc, rot)
-
-
-def copy_of(obj, col=None, parent=None, loc=None, rot=None, scale=None):
-    """A linked duplicate: shares the mesh, costs almost nothing."""
-    return put(bpy.data.objects.new(obj.name, obj.data), col, parent, loc, rot, scale)
 
 
 # ----------------------------------------------------------------------------------------- materials
@@ -267,108 +264,6 @@ def cell_material(name="cell", base=(0.02, 0.021, 0.022), rough=0.3, metallic=0.
     return material(name, build)
 
 
-def circuit_board(name, w, h, seed=1, color=(0.010, 0.012, 0.011), trace=(0.022, 0.026, 0.024), density=1.0, keepout=(), px=2048):
-    """Solder mask over routed copper: traces, vias and pads drawn into an image, used for colour, gloss and relief.
-
-    w, h are the board size in Blender units; the material uses the object's generated XY, so apply it to a flat board
-    whose bounding box is the board. keepout is a list of (x0, y0, x1, y1) in 0..1 to leave clear."""
-    path = os.path.join(WORK, "textures", f"pcb_{name}_{seed}.png")
-    aspect = h / w
-    W, H = (px, max(8, int(px * aspect))) if aspect <= 1 else (max(8, int(px / aspect)), px)
-    if not os.path.exists(path):
-        rnd = random.Random(seed)
-        a = np.zeros((H, W), np.float32)
-        clear = np.zeros((H, W), bool)
-        for x0, y0, x1, y1 in keepout:
-            clear[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)] = True
-        def stroke(pts, r):
-            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
-                xs, ys = np.linspace(x0, x1, n).round().astype(int), np.linspace(y0, y1, n).round().astype(int)
-                for ox in range(-r, r + 1):
-                    for oy in range(-r, r + 1):
-                        a[np.clip(ys + oy, 0, H - 1), np.clip(xs + ox, 0, W - 1)] = 1
-        def lane(pts, d):
-            """The polyline moved sideways by d, mitred at its corners, so a bundle keeps its spacing on diagonals."""
-            normals = []
-            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                q = math.hypot(x1 - x0, y1 - y0) or 1
-                normals.append((-(y1 - y0) / q, (x1 - x0) / q))
-            out = []
-            for i, (x, y) in enumerate(pts):
-                n1, n2 = normals[max(0, i - 1)], normals[min(i, len(normals) - 1)]
-                k = d / (1 + n1[0] * n2[0] + n1[1] * n2[1])
-                out.append((x + (n1[0] + n2[0]) * k, y + (n1[1] + n2[1]) * k))
-            return out
-        def via(x, y, r):
-            x, y = int(round(x)), int(round(y))
-            if r + 2 < x < W - r - 2 and r + 2 < y < H - r - 2:
-                yy, xx = np.ogrid[-r - 1:r + 2, -r - 1:r + 2]
-                d = np.sqrt(xx * xx + yy * yy)
-                patch = a[y - r - 1:y + r + 2, x - r - 1:x + r + 2]
-                patch[d <= r + 0.5] = 1.6
-                patch[d <= r * 0.45] = 0.0
-        dirs = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
-        for _ in range(int(5200 * density)):          # buses: parallel lines that turn together and never cross another bus
-            lanes, gap, r = rnd.choice([1, 1, 2, 2, 4, 8, 12]), rnd.choice([5, 6, 7]), rnd.choice([0, 1, 1])
-            x, y, d = rnd.randrange(W), rnd.randrange(H), rnd.randrange(0, 8, 2)
-            pts = [(x, y)]
-            for leg in range(rnd.randrange(2, 5)):
-                n = rnd.randrange(24, 210) if leg % 2 == 0 else rnd.randrange(24, 90)
-                x, y = x + dirs[d][0] * n, y + dirs[d][1] * n
-                pts.append((x, y))
-                d = (d + rnd.choice([-1, 1])) % 8
-            half = (lanes - 1) * gap / 2 + 5
-            if any(not (half < px_ < W - half and half < py_ < H - half) for px_, py_ in pts):
-                continue
-            free = True
-            for side in np.arange(-half, half + 1, 2.0):
-                for (x0, y0), (x1, y1) in zip(lane(pts, side), lane(pts, side)[1:]):
-                    n = int(max(abs(x1 - x0), abs(y1 - y0)) / 2) + 1
-                    if a[np.linspace(y0, y1, n).astype(int), np.linspace(x0, x1, n).astype(int)].any():
-                        free = False
-                        break
-                if not free:
-                    break
-            if not free:
-                continue
-            for k in range(lanes):
-                run = lane(pts, (k - (lanes - 1) / 2) * gap)
-                stroke(run, r)
-                via(*run[0], 2 + r)
-                via(*run[-1], 2 + r)
-        for _ in range(int(260 * density)):           # stitching vias in small regular groups, only where there is room
-            x, y, nx, ny = rnd.randrange(W), rnd.randrange(H), rnd.randrange(1, 6), rnd.randrange(1, 4)
-            if x + nx * 13 < W - 8 and y + ny * 13 < H - 8 and not a[max(0, y - 8):y + ny * 13, max(0, x - 8):x + nx * 13].any():
-                for i in range(nx):
-                    for j in range(ny):
-                        via(x + i * 13, y + j * 13, 3)
-        a[clear] = 0
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        img = bpy.data.images.new("pcb", W, H, alpha=False, float_buffer=False)
-        v = np.clip(a / 1.6, 0, 1)
-        img.pixels.foreach_set(np.dstack([v, v, v, np.ones_like(v)]).astype(np.float32).ravel())
-        img.filepath_raw = path
-        img.file_format = "PNG"
-        img.save()
-        bpy.data.images.remove(img)
-    def build(n, l, b, m):
-        setp(b, base=color, rough=0.36, spec=0.5, coat=0.35, coat_rough=0.18)
-        t = n.new("ShaderNodeTexImage")
-        t.image = bpy.data.images.load(path, check_existing=True)
-        t.image.colorspace_settings.name = "Non-Color"
-        c = n.new("ShaderNodeTexCoord")
-        l.new(c.outputs["Generated"], t.inputs["Vector"])
-        mix = n.new("ShaderNodeMix")
-        mix.data_type = "RGBA"
-        mix.inputs["A"].default_value = (*color, 1)
-        mix.inputs["B"].default_value = (*trace, 1)
-        l.new(t.outputs["Color"], mix.inputs["Factor"])
-        l.new(mix.outputs["Result"], b.inputs["Base Color"])
-        _bump(n, l, b, t.outputs["Color"], 0.35, 0.0016)
-    return material(f"pcb_{name}_{seed}", build)
-
-
 # -------------------------------------------------------------------------------------------- shapes
 _meshes = {}
 
@@ -508,79 +403,6 @@ def text(body, size, mat, loc=(0, 0, 0), rot=(0, 0, 0), align="CENTER", mono=Tru
     return put(bpy.data.objects.new(f.name, f), col, parent, loc, rot)
 
 
-# --------------------------------------------------------------------------------------- small parts
-
-def screw(col=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), radius=2.6 * MM, height=1.7 * MM, mat=None):
-    """Button head with a hexagonal socket. The head stands on loc, pointing along +Z."""
-    mat = mat or metal("steel")
-    root = pivot("screw", col, parent, loc, rot)
-    h = height
-    lathe("screw_head", [(radius * 0.5, h * 0.42), (radius * 0.55, h), (radius * 0.78, h * 0.93), (radius * 0.97, h * 0.55), (radius, 0)], mat, 32, col=col, parent=root)
-    cylinder("screw_socket", radius * 0.52, h * 0.2, plastic(0.006, 0.6), (0, 0, h * 0.34), verts=6, bevel=0, col=col, parent=root)
-    return root
-
-
-def capacitor(col=None, parent=None, loc=(0, 0, 0), radius=3.2 * MM, height=8 * MM):
-    """Polymer can with a cut mark on top."""
-    root = pivot("capacitor", col, parent, loc)
-    r, h = radius, height
-    lathe("can", [(0, h), (r * 0.9, h), (r, h - r * 0.12), (r, h * 0.16), (r * 0.93, h * 0.12), (r, h * 0.07), (r, 0)], metal("aluminium"), 40, col=col, parent=root)
-    box("can_mark", (r * 1.7, r * 0.55, 0.05 * MM), plastic(0.01, 0.6), (0, r * 0.45, h), bevel=0, col=col, parent=root)
-    return root
-
-
-def chip(name, w, h, t, marking=(), col=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), legs=0):
-    """A moulded package lying on loc, facing +Z, with laser marking and optional gull-wing legs on two sides."""
-    root = pivot(name, col, parent, loc, rot)
-    box(name + "_body", (w, h, t), epoxy(), (0, 0, t / 2 + 0.08 * MM), bevel=0.18 * MM, col=col, parent=root)
-    cylinder(name + "_dot", min(w, h) * 0.035, 0.02 * MM, ink((0.28, 0.28, 0.27)), (-w * 0.42, h * 0.38, t + 0.09 * MM), bevel=0, verts=20, col=col, parent=root)
-    for i, line in enumerate(marking):
-        text(line, min(h * 0.16, w * 1.5 / max(6, len(line))), ink((0.30, 0.30, 0.29)), (0, h * (0.16 - 0.2 * i), t + 0.085 * MM), col=col, parent=root)
-    for i in range(legs):
-        for s in (-1, 1):
-            box(name + "_leg", (w * 0.55 / legs, 0.8 * MM, 0.14 * MM), metal("solder"), (-w / 2 + w * (i + 0.5) / legs, s * (h / 2 + 0.3 * MM), 0.12 * MM), bevel=0, col=col, parent=root)
-    return root
-
-
-def fan(diameter=9 * CM, depth=1.6 * CM, blades=11, ring=True, col=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), mat=None, hub_mat=None, sweep=38, pitch=34):
-    """Rotor facing +Z. Returns the rotor's pivot: turn it about its own Z."""
-    mat = mat or plastic(0.016, 0.38)
-    root = pivot("rotor", col, parent, loc, rot)
-    R, hub = diameter / 2, diameter * 0.19
-    lathe("hub", [(0, depth * 0.5), (hub * 0.8, depth * 0.5), (hub * 0.96, depth * 0.44), (hub, depth * 0.34), (hub, -depth * 0.4), (0, -depth * 0.4)], hub_mat or mat, 64, col=col, parent=root)
-    key = ("blade", diameter, depth, blades, sweep, pitch, mat.name)
-    if key not in _meshes:
-        bm = bmesh.new()
-        rows, cols, thick = 12, 9, 0.7 * MM
-        tip = R * (0.965 if ring else 0.98)
-        grid = []
-        for i in range(rows + 1):
-            u = i / rows
-            r = hub * 0.97 + (tip - hub * 0.97) * u
-            chord = (2 * math.pi / blades) * (0.98 - 0.16 * u)
-            ang0 = math.radians(sweep) * u ** 1.5
-            tilt = math.radians(pitch - 14 * u)
-            row = []
-            for j in range(cols + 1):
-                v = j / cols - 0.5
-                a = ang0 + chord * v
-                z = -math.tan(tilt) * chord * v * r * 0.55 + depth * 0.05 * math.cos(v * math.pi)
-                row.append(bm.verts.new((r * math.cos(a), r * math.sin(a), max(-depth * 0.42, min(depth * 0.42, z)))))
-            grid.append(row)
-        for i in range(rows):
-            for j in range(cols):
-                bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=thick)
-        _meshes[key] = _finish(bm, "blade", True, 50)
-    for i in range(blades):
-        _object("blade", _meshes[key], mat, col, root, (0, 0, 0), (0, 0, 360 * i / blades))
-    if ring:
-        w = 0.9 * MM
-        lathe("ring", [(R * 0.985 - w, depth * 0.36), (R * 0.985, depth * 0.36), (R * 0.985, -depth * 0.36), (R * 0.985 - w, -depth * 0.36), (R * 0.985 - w, depth * 0.36)], mat, 96, col=col, parent=root)
-    return root
-
-
 # ------------------------------------------------------------------------------------- test renders
 
 def area(name, loc, target, size, power, color=(1, 1, 1), size_y=None, spread=180):
@@ -622,25 +444,8 @@ def camera(loc, target, lens=50, fstop=None, focus=None, roll=0.0, name="cam"):
     return c
 
 
-def bounds(objects=None):
-    bpy.context.view_layer.update()
-    pts = [o.matrix_world @ Vector(c) for o in (objects or bpy.context.scene.objects) if o.type in {"MESH", "CURVE", "FONT"} for c in o.bound_box]
-    lo = Vector([min(p[i] for p in pts) for i in range(3)])
-    hi = Vector([max(p[i] for p in pts) for i in range(3)])
-    return lo, hi
-
-
-def studio(center, radius):
-    """Neutral look-dev light, close to how the parts are lit in the film: dark room, one big soft key, a thin rim."""
-    world()
-    k = radius * radius
-    area("key", center + Vector((-1.6, -1.5, 2.0)) * radius, center, radius * 1.6, 95 * k, (1, 0.95, 0.88))
-    area("rim", center + Vector((1.9, 1.5, 1.1)) * radius, center, radius * 0.5, 80 * k, (0.80, 0.88, 1), size_y=radius * 2.2)
-    area("fill", center + Vector((1.5, -2.2, 0.3)) * radius, center, radius * 2.4, 11 * k, (0.85, 0.92, 1))
-
-
 def shoot(path, res=(1280, 720), samples=64):
-    """Renders the current camera. One render at a time across all sessions: this Mac is shared."""
+    """Renders the current camera. Only one render at a time, whoever asks."""
     s = bpy.context.scene
     s.render.resolution_x, s.render.resolution_y = res
     s.render.resolution_percentage = 100
@@ -653,19 +458,6 @@ def shoot(path, res=(1280, 720), samples=64):
         t = time.time()
         bpy.ops.render.render(write_still=True)
     print(f"SHOT {path} {res[0]}x{res[1]} {samples}spp {time.time() - t:.1f}s", flush=True)
-
-
-def turntable(out, views=((-35, 25), (40, 18)), objects=None, res=(1280, 720), samples=64, lens=70, fstop=None, margin=0.72):
-    """Look-dev stills of whatever is in the scene: views are (azimuth, elevation) in degrees, azimuth 0 = from -Y."""
-    lo, hi = bounds(objects)
-    c, r = (lo + hi) / 2, (hi - lo).length / 2
-    if "key" not in bpy.data.objects:
-        studio(c, r)
-    d = r * margin / math.sin(math.atan(36 / 2 / lens * res[1] / res[0]))
-    for i, (az, el) in enumerate(views):
-        a, e = math.radians(az), math.radians(el)
-        camera(c + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * d, c, lens, fstop)
-        shoot(f"{out}_{i + 1}.png", res, samples)
 
 
 def stats():

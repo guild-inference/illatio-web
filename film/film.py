@@ -3,7 +3,7 @@
   Blender -b --factory-startup -P film.py -- look card:0.56 places:1     finished frames of single moments, u = 0..1 in a leg
   Blender -b --factory-startup -P film.py -- render in|out                every frame up to the chip, or away from it
   add --phone for the portrait cut, --grey for fast workbench blocking
-  render ... --every 2 --from 1                                          only every second frame, starting with the second
+  render ... --every 2 --from 1 --until 99                               only every second frame of the first hundred
 
 render skips frames that are already on disk, so it can be stopped and started again at any time; --fresh redraws them.
 
@@ -19,23 +19,31 @@ from kit import *  # noqa: E402,F403
 
 # ------------------------------------------------------------------------------------------- timing
 SIZE = {False: (1920, 1080), True: (810, 1440)}              # the page crops the phone cut a little on taller screens
-# Scroll each leg owns on the page, in viewport heights. src/lib/film.ts holds the same numbers for the page.
+# How long each leg runs on the film's own clock. The page gives every leg its own share of the scroll: src/lib/legs.ts.
+# encode.sh has the legs as frame numbers.
 LEGS = {
     "desk": 1.2,     # the room at night, a slow move in
     "open": 1.3,     # the glass comes off, the machine stands open
-    "card": 1.6,     # the graphics card slides out, comes apart, and the camera dives to the chip
+    "card": 2.05,    # the graphics card slides out, comes apart, hangs there for a moment, and the camera dives to the chip
     "places": 1.9,   # back out: graphics memory, RAM and the SSD, side by side
-    "home": 1.6,     # everything flies home, the camera retreats, first light
-    "morning": 2.2,  # the sun moves across the desk
+    "home": 2.0,     # everything flies home, the camera retreats, first light
+    "morning": 1.4,  # the sun moves across the desk
 }
-
-
 STARTS = {"desk": 0.0, "open": LEGS["desk"], "card": LEGS["desk"] + LEGS["open"], "places": 0.0, "home": LEGS["places"], "morning": LEGS["places"] + LEGS["home"]}
 
 
+HANG = (1.0, 0.45)   # when the card has come apart, and how long it then hangs there, on the clock of its own leg
+
+
 def frames(leg):
-    """60 frames for every viewport of scroll. In the morning only the light moves, so half as many will do."""
-    return int(round(LEGS[leg] * (30 if leg == "morning" else 60)))
+    return int(round(LEGS[leg] * 60))
+
+
+def moving(u):
+    """How far the parts are in the card's leg, 0..1. They stand still while the card hangs in the open."""
+    at, rest = HANG
+    t = u * LEGS["card"]
+    return (min(t, at) + max(0.0, t - at - rest)) / (LEGS["card"] - rest)
 
 
 # --------------------------------------------------------------------------------------------- maths
@@ -90,12 +98,22 @@ class Track:
         return out[0] if self.scalar else Vector(out)
 
 
+# Daybreak runs across two legs, so it has a clock of its own: viewport heights of scroll since the parts began to fly
+# home. The curve is bent so that the wall brightens evenly. On a straight line the night goes out like a lamp.
+SCROLL = {"home": 2.3, "morning": 2.1}
+DAY = Track((1.0, 0.0, True), (1.32, 0.17), (1.6, 0.40), (1.85, 0.448), (2.1, 0.492), (2.35, 0.533), (2.6, 0.576), (2.85, 0.625),
+            (3.1, 0.681), (3.35, 0.745), (3.6, 0.815), (3.85, 0.875), (4.4, 0.97, True))
+LAMPS_OUT = (1.0, 2.1)                                      # and where on that clock the lamps of the night go down
+
+
 # --------------------------------------------------------------------------------------------- set
 PC_AT, PC_TURN = Vector((2.9, 1.0, 0.0)), -52.0             # its front to the person at the desk, its glass side to us
 MACRO = Vector((-0.66, -0.62, 1.0)).normalized()            # from the chip to the camera, in the chip's own frame
 SWEEP = Vector((-MACRO.x, -MACRO.y, MACRO.z)) * 1.6 + Vector((0.34, 0.30, 0))   # so the silicon mirrors this light
+KEY, RIM, STRIP = 16, 12, 36
 POWER = {"chip": 1.6, "gpu": 6.0, "ram": 6.0, "ssd": 5.0}  # how bright a chosen cell is, in each part
-HEAT = [0.0, 0.2, 0.3, 0.4]                                 # and one that earlier words used; the same as in chip.ts
+TRACE = [0.0, 0.07, 0.10, 0.13]                             # and one on the chip that earlier words used; the same as in chip.ts
+EMBERS = [0.0, 0.032, 0.048, 0.064]                         # the same, in the memory it lives in
 GRID = (32 * 1.125 * MM, 16 * 1.125 * MM, 2.3 * MM)         # the field of cells on the silicon, and its height over the package
 S = {}                                                      # every pivot the film moves, by name
 
@@ -118,6 +136,7 @@ def build():
     d["root"].parent = k["die_anchor"]
     S.update(case=c, board=b, card=k, die=d)
     dress(S["room"])
+    mirror(S["room"])
     S["lamps"] = lamps(S["rig"], k["die_anchor"])
     # Enough for a clean picture after denoising, and not a bounce more: there are five hundred of them.
     cycles = bpy.context.scene.cycles
@@ -160,6 +179,44 @@ def dress(room):
             room[name].location, room[name].rotation_euler = at, (0, 0, math.radians(turn))
 
 
+def mirror(room):
+    """What the glass mirrors of the window. The light that stands for the sky is one flat rectangle, and a polished pane
+    shows exactly that; so the pane sees this instead: a soft sky, bright over the roofs across the street."""
+    r = importlib.import_module("room")
+    (y0, y1), (z0, z1) = r.WIN_Y, r.WIN_Z
+    w, h = 256, 256
+    v, u = np.mgrid[0:h, 0:w] / (h - 1.0)
+    roof = 0.20 + 0.05 * np.sin(u * 9.0) + 0.07 * (np.abs(u - 0.34) < 0.09) + 0.04 * (np.abs(u - 0.78) < 0.05)
+    sky = np.clip((v - roof) / 0.05, 0, 1) * (0.16 + 0.84 * np.exp(-((v - roof).clip(0)) * 2.6))
+    edge = np.clip(np.minimum(u, 1 - u) / 0.05, 0, 1) * np.clip(np.minimum(v, 1 - v) / 0.05, 0, 1)
+    a = (sky * edge).astype(np.float32)
+    img = bpy.data.images.new("sky_in_the_glass", w, h, float_buffer=True)
+    img.pixels.foreach_set(np.dstack([a, a, a, np.ones_like(a)]).ravel())
+
+    def build(n, l, b, m):
+        t, uv, e = n.new("ShaderNodeTexImage"), n.new("ShaderNodeTexCoord"), n.new("ShaderNodeEmission")
+        t.image, t.extension = img, "EXTEND"
+        mul = n.new("ShaderNodeMix")
+        mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+        mul.inputs["Factor"].default_value = 1
+        l.new(uv.outputs["UV"], t.inputs["Vector"])
+        l.new(t.outputs["Color"], mul.inputs["A"])
+        l.new(mul.outputs["Result"], e.inputs["Color"])
+        l.new(e.outputs[0], next(x for x in n if x.type == "OUTPUT_MATERIAL").inputs["Surface"])
+        S["pane"] = (mul.inputs["B"], e.inputs["Strength"])
+    x = r.WALL_X - 0.8                                        # behind the light, which does not hide it
+    o = r.mesh_object("sky_mirror", [(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)], [(0, 1, 2, 3)], material("sky_mirror", build), None, room["root"],
+                      uv=lambda c: ((c.y - y0) / (y1 - y0), (c.z - z0) / (z1 - z0)))
+    o.visible_camera = o.visible_diffuse = o.visible_shadow = o.visible_volume_scatter = False
+    # The same light once more, but not to be seen in a mirror. Cycles counts what a pane mirrors as transmission, not as
+    # gloss, so both are switched off.
+    sky = room["lights"]["sky"]
+    quiet = put(bpy.data.objects.new("sky_quiet", sky.data.copy()), None, sky.parent)
+    quiet.matrix_basis = sky.matrix_basis.copy()
+    quiet.visible_glossy = quiet.visible_transmission = False
+    S["pane"] = (*S["pane"], o, quiet)
+
+
 def lamps(rig, chip):
     """Lights only the crew knows about: a soft key and a thin rim for the parts that hang in the open, the ember, and
     for the macro of the chip a card that slides over its mirror, a thin edge and a weak top light."""
@@ -194,12 +251,12 @@ def light_cells(on, heat, leg, u, three):
     """The ten experts of the page's last word: on the chip while we leave it, then in the memory they live in."""
     seen = 1 - ease(0.02, 0.3, u) if leg == "places" else 0.0
     for i, o in enumerate(S["die"].get("cells", [])):
-        o.color = (*ORANGE, POWER["chip"] * seen * (1.0 if i in on else HEAT[min(heat.get(i, 0), 3)]))
+        o.color = (*ORANGE, POWER["chip"] * seen * (1.0 if i in on else TRACE[min(heat.get(i, 0), 3)]))
     there = three if leg in ("places", "home") else 0.0
     cells = {**S["card"].get("cells", {}), **S["board"].get("cells", {})}
     for i, o in cells.items():
         part = "gpu" if i < 64 else "ram" if i < 256 else "ssd"
-        o.color = (*ORANGE, POWER[part] * ease(0.35, 1.0, there) * (1.0 if i in on else 0.16 * HEAT[min(heat.get(i, 0), 3)]))
+        o.color = (*ORANGE, POWER[part] * ease(0.35, 1.0, there) * (1.0 if i in on else EMBERS[min(heat.get(i, 0), 3)]))
 
 
 def local(x, y, z):
@@ -223,6 +280,7 @@ def float_to(p, at, turn, t, lift):
 
 
 # ------------------------------------------------------------------------------------------- staging
+PANE = 0.00030                                              # how strongly the glass mirrors the window
 LIFT = 14.0 if "--phone" in sys.argv else 8.5              # how far up the glass goes: just out of the picture
 # Where things hang when the machine is open, in the PC's frame.
 CARD_OUT, CARD_TURN = Vector((-0.35, -3.7, 1.45)), (12.0, 0.0, -38.0)
@@ -236,9 +294,9 @@ def carrier(at, turn):
     S["carrier"].rotation_euler = [math.radians(a) for a in turn]
 
 
-def light(leg, u, day, open_, hang):
+def light(leg, u, clock, open_, hang):
     """The room's own light, the strip inside the case, and the crew's lights. hang: how far the parts are in the open."""
-    night = 1 - ease(0.18, 0.52, day)
+    day, night = DAY(clock), 1 - ease(*LAMPS_OUT, clock)
     room, lamp = S["room"], S["lamps"]
     if "set_time" in room:
         room["set_time"](day)
@@ -249,28 +307,45 @@ def light(leg, u, day, open_, hang):
         moon.data.angle = math.radians(1.7)
         room["lights"]["sky"].data.energy *= 1 + 1.3 * night
         room["lights"]["lamp"].data.energy = 46 * night
+        # In the dark nobody notices what the glass mirrors. As the day comes the plain light gives way to the soft sky.
+        tint, strength, pane, quiet = S["pane"]
+        sky = room["lights"]["sky"].data
+        daylight, soft = sky.energy, ease(0.03, 0.30, day)
+        tint.default_value = (*mix(tuple(sky.color), (1.0, 0.92, 0.82), 0.7), 1)
+        strength.default_value = PANE * daylight * max(soft, 1e-4)
+        quiet.data.energy, quiet.data.color = daylight * soft, sky.color
+        sky.energy = daylight * (1.0 - soft)
         room["lights"]["lamp"].data.color = (1.0, 0.76, 0.54)
-    strip = next((n for m in S["case"]["strip"].data.materials for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if "strip" in S["case"] else None
-    if strip:
-        strip.inputs["Emission Strength"].default_value = (96 + 4 * ease(0.1, 0.9, open_)) * (0.25 + 0.75 * night)
     near = {"card": ease(0.7, 1.0, u), "places": 1 - ease(0.0, 0.3, u)}.get(leg, 0.0)
     apart = {"places": ease(0.3, 0.8, u), "home": 1 - ease(0.0, 0.4, u)}.get(leg, 0.0)
-    lamp["key"].data.energy = (38 * ease(0.2, 1.0, open_) + 82 * hang - 42 * apart) * night * (1 - 0.85 * near)
     closed = 1 - ease(0.2, 1.0, open_)
-    lamp["rim"].data.energy = (14 + 26 * closed + 96 * hang) * night * (1 - 0.85 * near)
+    inside = (1 - closed) * (1 - near)                      # once the glass is off, enough light to tell black parts apart
+    strip = next((n for m in S["case"]["strip"].data.materials for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if "strip" in S["case"] else None
+    if strip:
+        strip.inputs["Emission Strength"].default_value = (96 + 4 * ease(0.1, 0.9, open_) + STRIP * inside) * (0.25 + 0.75 * night)
+    lamp["key"].data.energy = (38 * (1 - closed) + KEY * inside + 82 * hang - 42 * apart) * night * (1 - 0.85 * near)
+    lamp["rim"].data.energy = (14 + 26 * closed + RIM * inside + 96 * hang) * night * (1 - 0.85 * near)
     lamp["wood"].data.energy = (30 + 24 * closed) * night
     for name, power in (("sweep", 0.85), ("edge", 1.1), ("top", 0.35)):
         lamp[name].data.energy = power * near
-    lamp["ember"].data.energy = 17.0 * (1 - ease(0.3, 1.0, open_)) * night if leg in ("desk", "open") else 0.0
+    # Something is awake in there: at night before the machine is opened, and again once it runs in the morning.
+    # In full sunlight it would throw a patch on the desk like a heater, so it steps back.
+    running = ease(0.35, 0.8, day) * (1 - 0.45 * ease(0.55, 0.9, day)) if leg in ("home", "morning") else 0.0
+    lamp["ember"].data.energy = 17.0 * (1 - ease(0.3, 1.0, open_)) * night if leg in ("desk", "open") else 0.045 * daylight * running
+    # A lamp that goes out altogether upsets how Cycles shares its samples between the others: from one frame to the next
+    # the whole room is a third brighter. So no lamp ever does.
+    for o in (*lamp.values(), *room["lights"].values(), S["pane"][3]):
+        o.data.energy = max(o.data.energy, 1e-3)
 
 
 def stage(leg, u):
     """Puts every part where it belongs at that moment."""
+    scroll, u = u, moving(u) if leg == "card" else u
     open_ = {"desk": 0.0, "open": ease(0.02, 0.62, u), "home": 1 - ease(0.46, 0.9, u), "morning": 0.0}.get(leg, 1.0)
-    out = {"card": ease(0.0, 0.46, u), "places": 1.0, "home": 1 - ease(0.1, 0.62, u)}.get(leg, 0.0)
+    out = {"card": ease(0.0, 0.46, u), "places": 1.0, "home": 1 - ease(0.1, 0.56, u)}.get(leg, 0.0)
     apart = {"card": u, "places": 1.0, "home": 1.0}.get(leg, 0.0)
     three = {"places": ease(0.08, 0.72, u), "home": 1 - ease(0.0, 0.36, u)}.get(leg, 0.0)
-    day = {"home": 0.5 * ease(0.3, 1.0, u), "morning": 0.5 + 0.5 * u}.get(leg, 0.0)
+    clock = {"home": u * SCROLL["home"], "morning": SCROLL["home"] + u * SCROLL["morning"]}.get(leg, 0.0)
 
     c, b, k = S["case"], S["board"], S["card"]
     # The glass comes off its pins, then rises out of the picture.
@@ -298,18 +373,18 @@ def stage(leg, u):
     for i, p in enumerate(b["sticks"]):
         w = 0.07 * i
         float_to(p, STICKS_AT + STICKS_STEP * i, STICKS_TURN, ease(w, 0.79 + w, three), 1.5)
-    float_to(b["ssd_cover"], SSD_AT + Vector((0.4, 0.8, 3.4)), SSD_TURN, three, 1.2)
+    float_to(b["ssd_cover"], SSD_AT + Vector((0.4, 0.8, 5.2)), SSD_TURN, three, 1.2)
     float_to(b["ssd"], SSD_AT, SSD_TURN, ease(0.1, 1, three), 0.8)
     for p in (k["sink"], k["front"], c["glass"]):           # far out of the picture: keep their shadows out of it as well
         far = p.location.z - S["home"][p].translation.z > (4.5 if p is not c["glass"] else LIFT * 0.97)
         for o in p.children_recursive:
             o.hide_render = far
     # The fans turn with the scroll while the machine is whole, and stand still while it is open.
-    v, w = min(u, 0.6), max(0.0, STARTS[leg] + u * LEGS[leg] - STARTS["home"] - 0.8 * LEGS["home"])
+    v, w = min(u, 0.6), max(0.0, STARTS[leg] + scroll * LEGS[leg] - STARTS["home"] - 0.8 * LEGS["home"])
     turns = {"desk": u * LEGS["desk"], "open": LEGS["desk"] + LEGS["open"] * (v - v * v / 1.2), "home": w * w, "morning": w - 0.25 if w > 0.5 else w * w}.get(leg, 0.0)
     for r, rest in S["rotors"].items():
         r.rotation_euler = (rest[0], rest[1], rest[2] + math.radians(560) * turns)
-    light(leg, u, day, open_, max(ease(0.1, 0.7, out), three))
+    light(leg, u, clock, open_, max(ease(0.1, 0.7, out), three))
     heat = {}
     for w in SENTENCE:
         for i in route(w):
@@ -366,7 +441,8 @@ def cameras(phone=False):
         front = aim(tower, turned(-0.4, -10, 1.6), 40, (0.0, 0.37, 1.0, 0.92), SIZE[True])
         stack = aim(layers, turned(-1.0, -10, 2.6), 42, (0.05, 0.34, 0.95, 0.92), SIZE[True])
         macro = aim(silicon, n * MACRO.z + y * MACRO.y + x * MACRO.x, 70, (0.05, 0.31, 0.95, 0.60), SIZE[True])
-        three = aim(parts, turned(-0.5, -10, 1.8), 42, (0.08, 0.42, 0.95, 0.90), SIZE[True])
+        three = aim(parts, turned(-0.5, -10, 1.8), 42, (0.06, 0.52, 0.95, 0.95), SIZE[True])
+        rest = aim(tower, Vector((-3.4, -16, 4.0)), 40, (0.17, 0.51, 0.93, 0.86), SIZE[True])       # lower: the last copy is longer
     else:
         wide = (Vector((-3.7, -15.2, 4.5)), Vector((0.35, 0.8, 1.85)), 42)
         near = (Vector((-4.0, -12.2, 3.9)), Vector((0.75, 0.8, 2.05)), 42)
@@ -374,17 +450,19 @@ def cameras(phone=False):
         stack = (local(-2.2, -12.2, 4.9), local(-1.55, -3.6, 2.35), 45)
         macro = aim(silicon, n * MACRO.z + y * MACRO.y + x * MACRO.x, 70, (0.385, 0.09, 0.945, 0.91), SIZE[False])
         three = (local(-1.9, -12.6, 4.5), local(-1.5, -3.2, 2.42), 45)
-    # While the copy beside the three parts is read, the camera keeps creeping in instead of stopping dead.
+        rest = wide
+    # While the card hangs in the open, and while the copy beside the three parts is read, the camera creeps closer. A film
+    # that stops dead under a moving wheel feels stuck.
     drift = lambda shot: (shot[0].lerp(shot[1], 0.045), *shot[1:])  # noqa: E731
     pc, inside, hung = local(0, -0.6, 2.4), local(-0.4, 0.3, 2.6), local(CARD_OUT.x, CARD_OUT.y, CARD_OUT.z + 0.6)
-    wide, near, front, stack, macro, three = (
+    wide, near, front, stack, macro, three, rest = (
         (*shot, sharp, depth) for shot, sharp, depth in (
-            (wide, pc, 20.0), (near, pc, 15.0), (front, inside, 10.0), (stack, hung, 4.0), (macro, m.translation, 2.2), (three, local(0, -3.6, 2.2), 4.2)))
+            (wide, pc, 20.0), (near, pc, 15.0), (front, inside, 10.0), (stack, hung, 4.0), (macro, m.translation, 2.2), (three, local(0, -3.6, 2.2), 4.2), (rest, pc, 20.0)))
     d, o, c = LEGS["desk"], LEGS["open"], LEGS["card"]
     p, h, g = LEGS["places"], LEGS["home"], LEGS["morning"]
     runs = {
-        "in": [(0, wide, True), (d, near), (d + o * 0.9, front), (d + o + c * 0.46, stack), (d + o + c * 0.64, stack), (d + o + c, macro, True)],
-        "out": [(0, macro, True), (p * 0.3, stack), (p * 0.7, three), (p, drift(three)), (p + h, wide), (p + h + g, wide)],
+        "in": [(0, wide, True), (d, near), (d + o * 0.9, front), (d + o + 0.74, stack), (d + o + sum(HANG), drift(stack)), (d + o + c, macro, True)],
+        "out": [(0, macro, True), (p * 0.3, stack), (p * 0.7, three), (p, drift(three)), (p + h, rest), (p + h + g, rest)],
     }
     tracks = {}
     for name, keys in runs.items():
@@ -440,12 +518,12 @@ def on_frame(point):
 
 
 def chip(cams, cut, size, samples):
-    """The three pictures the page lights the chip with (src/scripts/chip.ts): every cell asleep, awake, chosen."""
+    """The two pictures the page lights the chip with (src/scripts/chip.ts): every cell asleep, and every cell lit."""
     aim_camera(cams["places"](0.0))
-    for name, color, power in (("chip", ORANGE, 0.0), ("chip-awake", AWAKE, 0.5), ("chip-chosen", ORANGE, POWER["chip"])):
+    for name, power in (("chip", 0.0), ("chip-lit", POWER["chip"])):
         stage("places", 0.0)
         for o in S["die"]["cells"]:
-            o.color = (*color, power)
+            o.color = (*ORANGE, power)
         shoot(f"{WORK}/chip/{name}-{cut}.png", size, samples)
 
 
@@ -463,7 +541,7 @@ def measure(cams, cut, size):
     stage("places", 0.85)
     aim_camera(cams["places"](0.85))
     bpy.context.view_layer.update()
-    parts = {"GPU memory": [S["card"]["board"]], "System RAM": S["board"]["sticks"], "Mapped files": [S["board"]["ssd"]]}
+    parts = {"System RAM": S["board"]["sticks"], "Mapped files": [S["board"]["ssd"]]}
     marks = {}
     for name, pivots in parts.items():
         meshes = [o for p in pivots for o in p.children_recursive if o.type == "MESH"]
@@ -473,7 +551,10 @@ def measure(cams, cut, size):
             o.data.vertices.foreach_get("co", points)
             points = points.reshape(-1, 3)
             spots += [on_frame(o.matrix_world @ Vector(q)) for q in points[:: max(1, len(points) // 3000)]]
-        marks[name] = min(spots, key=lambda q: 0.9 * q[0] + q[1])                   # its upper left end: the name stands there
+        marks[name] = min(spots, key=lambda q: 0.9 * q[0] + q[1])   # the name stands on the part's upper left end
+    # The first of the memory chips beside the processor; in the upright cut the last, because the drive hangs over the first.
+    chip, x, y = ("memory_7", 4, 3) if cut == "phone" else ("memory_0", -3.5, 4.5)
+    marks["GPU memory"] = on_frame(bpy.data.objects[chip].matrix_world @ Vector((x * MM, y * MM, 1.1 * MM)))
     data[cut] = {"corners": corners, "parts": marks}
     json.dump(data, open(path, "w"), indent=2)
     print("NOTE", cut, json.dumps(data[cut]), flush=True)
@@ -506,8 +587,8 @@ if __name__ == "__main__":
             draw(cams, leg, float(u), f"{WORK}/look/{cut}_{leg}_{float(u):.2f}.png", size, option("--samples", 96))
     if "render" in args:
         run = args[args.index("render") + 1]
-        step, first = option("--every", 1), option("--from", 0)
-        for i, (leg, u) in list(enumerate(shot_list(run)))[first::step]:
+        step, first, last = option("--every", 1), option("--from", 0), option("--until", 10_000)
+        for i, (leg, u) in list(enumerate(shot_list(run)))[first : last + 1 : step]:
             path = f"{WORK}/frames/{cut}/{run}_{i:04d}.png"
             if "--fresh" in args or not os.path.exists(path):
                 draw(cams, leg, u, path, size, option("--samples", 40))
