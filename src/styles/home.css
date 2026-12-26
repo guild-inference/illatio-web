@@ -200,6 +200,7 @@
 /* Until the engine is up only the first screen is there. If it never arrives, show everything as a plain page. */
 html:not(.sc-ready) .hero {
   opacity: 1;
+  pointer-events: auto;
 }
 /* The stills of the scenes to come wait for the engine. They all lie inside the window, so lazy loading does not hold them. */
 html:not(.sc-ready) .film__leg:not(:first-child) {

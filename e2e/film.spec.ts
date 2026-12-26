@@ -762,6 +762,16 @@ test('before the scripts arrive the footer waits below the film', async ({ page 
   expect(
     await page.locator('.gfoot').evaluate((el) => el.getBoundingClientRect().top),
   ).toBeGreaterThan(5000);
+  // The first screen's button works from the start.
+  const button = page.locator('.hero .cta');
+  await expect
+    .poll(() =>
+      button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el;
+      }),
+    )
+    .toBe(true);
 });
 
 test('if the scripts fail the page is still a whole page', async ({ page }) => {
@@ -789,4 +799,5 @@ test('on paper every section is there once', async ({ page }) => {
   expect(beats.map(([opacity]) => opacity)).toEqual(beats.map(() => '1'));
   const tops = beats.map(([, top]) => top);
   expect(new Set(tops).size).toBe(tops.length);
+  await expect(page.locator('[data-touched]')).toHaveText('65'); // The finished sentence, as its last word leaves it.
 });

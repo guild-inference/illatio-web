@@ -43,7 +43,7 @@ const [dark, lastWord] = [chip + LIGHT.dark, chip + LIGHT.words[sentence.length 
          copy into an ordinary page with stills. With reduced motion the stills cross-fade and nothing moves. */
     }
     <link rel="preload" as="font" type="font/woff2" href={display} crossorigin />
-    <link rel="stylesheet" href={flat} media={`print, ${PLAIN}`} data-plain />
+    <link rel="stylesheet" href={flat} media={PLAIN} data-plain />
     <noscript><link rel="stylesheet" href={flat} /></noscript>
     <div class="film" data-film data-sc-mode="worldflight" data-sc-seam="0.06">
       <div class="film__world" data-sc-world aria-hidden="true">
