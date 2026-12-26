@@ -697,63 +697,79 @@ test('the film keeps its place when the window changes', async ({ page }) => {
   await expect.poll(() => legible(page)).toEqual(['close']); // And its end is still within reach.
 });
 
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+/** While a window is changing, Safari gives a media query made earlier its old answer until its change event. */
+const likeSafari = (page: Page) =>
+  page.addInitScript(() => {
+    const ask = matchMedia;
+    window.matchMedia = (query) => {
+      const list = ask.call(window, query);
+      let answer = list.matches;
+      list.addEventListener('change', (e) => (answer = e.matches));
+      return Object.defineProperty(list, 'matches', { get: () => answer });
+    };
+  });
 
-  test('laid on its side and back, the page stays at the same copy', async ({ page }) => {
-    await page.goto('/');
-    for (const [name, at] of [
-      ['guild', startOf('places') + 1.4],
-      ['labs-prop', startOf('home') + 1.4],
-    ] as const) {
-      await filmTo(page, at);
-      await expect.poll(() => legible(page)).toEqual([name]);
+for (const browser of ['Chrome', 'Safari'])
+  test.describe(`on a phone, media queries as in ${browser}`, () => {
+    test.beforeEach(async ({ page }) => {
+      if (browser === 'Safari') await likeSafari(page);
+    });
+    test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+    test('laid on its side and back, the page stays at the same copy', async ({ page }) => {
+      await page.goto('/');
+      for (const [name, at] of [
+        ['guild', startOf('places') + 1.4],
+        ['labs-prop', startOf('home') + 1.4],
+      ] as const) {
+        await filmTo(page, at);
+        await expect.poll(() => legible(page)).toEqual([name]);
+        await page.setViewportSize({ width: 844, height: 390 });
+        await expect(page.locator(`.${name} h2`).first()).toBeInViewport();
+        await page.setViewportSize({ width: 390, height: 664 });
+        await expect.poll(() => legible(page)).toEqual([name]);
+      }
+      // Growing taller without a new width must not lose the place on the ordinary page either.
       await page.setViewportSize({ width: 844, height: 390 });
-      await expect(page.locator(`.${name} h2`).first()).toBeInViewport();
-      await page.setViewportSize({ width: 390, height: 664 });
-      await expect.poll(() => legible(page)).toEqual([name]);
-    }
-    // Growing taller without a new width must not lose the place on the ordinary page either.
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
-    await page.setViewportSize({ width: 844, height: 430 });
-    await page.waitForTimeout(150);
-    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(700);
-  });
-
-  test('the address bar coming and going does not move the film', async ({ page }) => {
-    await page.goto('/');
-    await filmTo(page, startOf('places') + 1.4);
-    await expect.poll(() => legible(page)).toEqual(['guild']);
-    const at = () =>
-      page.locator('[data-film]').evaluate((f) => f.style.getPropertyValue('--sc-segp'));
-    const before = await at();
-    for (const height of [745, 664]) {
-      await page.setViewportSize({ width: 390, height });
-      await page.evaluate(() => dispatchEvent(new Event('scroll')));
+      await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
+      await page.setViewportSize({ width: 844, height: 430 });
       await page.waitForTimeout(150);
-      expect(await at(), `${height} px high`).toBe(before);
-    }
-  });
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(700);
+    });
 
-  test('turning it swaps the cut, and the still covers the wait', async ({ page }) => {
-    await needsClips(page);
-    await page.setViewportSize({ width: 820, height: 1180 });
-    await page.goto('/');
-    const leg = page.locator('[data-leg="desk"]');
-    const wide = () =>
-      leg.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth > v.videoHeight);
-    await expect
-      .poll(() => leg.locator('video').evaluate((v: HTMLVideoElement) => v.readyState))
-      .toBeGreaterThan(1);
-    expect(await wide()).toBe(false);
-    await page.setViewportSize({ width: 1180, height: 820 });
-    await expect(leg.locator('img')).toHaveCSS('opacity', '1');
-    await expect.poll(wide).toBe(true);
-    await page.setViewportSize({ width: 820, height: 1180 });
-    await expect.poll(wide).toBe(false);
+    test('the address bar coming and going does not move the film', async ({ page }) => {
+      await page.goto('/');
+      await filmTo(page, startOf('places') + 1.4);
+      await expect.poll(() => legible(page)).toEqual(['guild']);
+      const at = () =>
+        page.locator('[data-film]').evaluate((f) => f.style.getPropertyValue('--sc-segp'));
+      const before = await at();
+      for (const height of [745, 664]) {
+        await page.setViewportSize({ width: 390, height });
+        await page.evaluate(() => dispatchEvent(new Event('scroll')));
+        await page.waitForTimeout(150);
+        expect(await at(), `${height} px high`).toBe(before);
+      }
+    });
+
+    test('turning it swaps the cut, and the still covers the wait', async ({ page }) => {
+      await needsClips(page);
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await page.goto('/');
+      const leg = page.locator('[data-leg="desk"]');
+      const wide = () =>
+        leg.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth > v.videoHeight);
+      await expect
+        .poll(() => leg.locator('video').evaluate((v: HTMLVideoElement) => v.readyState))
+        .toBeGreaterThan(1);
+      expect(await wide()).toBe(false);
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await expect(leg.locator('img')).toHaveCSS('opacity', '1');
+      await expect.poll(wide).toBe(true);
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect.poll(wide).toBe(false);
+    });
   });
-});
 
 test('before the scripts arrive the footer waits below the film', async ({ page }) => {
   await page.route(/\.js$/, () => {}); // They never answer.

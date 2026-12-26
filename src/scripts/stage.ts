@@ -6,7 +6,8 @@ import { reduceMotion } from './engine';
 
 const film = document.querySelector<HTMLElement>('[data-film]')!;
 const spacer = film.querySelector<HTMLElement>('[data-sc-spacer]')!;
-const upright = matchMedia(PORTRAIT);
+/** Asks anew every time: while a window is changing, Safari gives a query made earlier its old answer. */
+const fits = (query: string) => matchMedia(query).matches;
 interface Playhead {
   el: Element;
   cur: number;
@@ -68,7 +69,7 @@ const clips = [...film.querySelectorAll('video')].map((video): Clip => ({
 async function recut(clip: Clip) {
   const { video, wanted } = clip;
   const { videoWidth: w, videoHeight: h } = video;
-  if (!wanted || !w || h > w === upright.matches || clip.fetching === wanted) return;
+  if (!wanted || !w || h > w === fits(PORTRAIT) || clip.fetching === wanted) return;
   clip.fetching = wanted;
   try {
     const response = await fetch(wanted);
@@ -90,8 +91,9 @@ async function recut(clip: Clip) {
  * It fetches nothing for an empty address.
  */
 function chooseCut() {
+  const [none, tall] = [fits(PLAIN), fits(PORTRAIT)];
   for (const clip of clips) {
-    clip.wanted = plain.matches ? '' : upright.matches ? clip.tall : clip.wide;
+    clip.wanted = none ? '' : tall ? clip.tall : clip.wide;
     clip.video.dataset.scSrc = clip.video.dataset.scSrcMobile = clip.wanted;
     recut(clip);
   }
@@ -170,14 +172,14 @@ let ordinary = plain.matches;
 /** In the film: where on the track. It has to be known beforehand, because after a turn the old scroll means nothing. */
 let place = 0;
 onMove(() => {
-  if (plain.matches) return;
+  if (fits(PLAIN)) return;
   const [leg, p] = legAt();
   place = (startOf(leg) + p * weightOf(leg)) / TRACK;
 });
 /** On the ordinary page: the piece of copy across the middle of the window. */
 let reading = beats[0];
 const follow = () => {
-  if (plain.matches && ordinary)
+  if (ordinary && fits(PLAIN))
     reading =
       beats.filter((b) => b.getBoundingClientRect().top < innerHeight / 2).pop() ?? beats[0];
 };
@@ -185,8 +187,8 @@ addEventListener('scroll', follow, { passive: true });
 
 addEventListener('resize', (event) => {
   event.stopImmediatePropagation();
-  const turned = plain.matches !== ordinary;
-  ordinary = plain.matches;
+  const turned = fits(PLAIN) !== ordinary;
+  ordinary = fits(PLAIN);
   // The ordinary page has no spacer, and the browser keeps its place by itself.
   const at = unit() ? (scrollY - start()) / unit() : 0;
   const bar = touch.matches && innerWidth === width && Math.abs(innerHeight / unit() - 1) < 0.25;
