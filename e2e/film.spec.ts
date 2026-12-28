@@ -3,7 +3,8 @@ import geometry from '../src/assets/film/geometry.json' with { type: 'json' };
 import { LEGS, LIGHT, TRACK, startOf, weightOf } from '../src/lib/legs';
 import { route } from '../src/scripts/router';
 
-test.describe.configure({ timeout: 60_000 });
+// Generous, because GitHub's machine has no graphics card: there the processor draws the film and the light on the chip.
+test.describe.configure({ timeout: 120_000 });
 // A clip has to be fetched and decoded before it can be looked at, and a busy machine takes its time over that.
 const expect = base.configure({ timeout: 20_000 });
 
@@ -95,6 +96,7 @@ test('whoever scrolls on does not have to wait for the first clip', async ({ pag
 });
 
 test('one section is on screen at a time, and every one gets its turn', async ({ page }, info) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   const beats = await page
