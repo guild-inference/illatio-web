@@ -1,4 +1,4 @@
-const STATIC_PREFIXES = ['/_astro/', '/favicon.svg', '/social.svg', '/robots.txt', '/404'];
+const STATIC_PREFIXES = ['/_astro/', '/favicon.svg', '/share.jpg', '/robots.txt', '/404'];
 
 // cloud.illatio.dev was folded into one section of illatio.dev. Every path there answers with a
 // permanent redirect to that section.

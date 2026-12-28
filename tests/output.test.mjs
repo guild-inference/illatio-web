@@ -44,3 +44,16 @@ test('every generated internal page, anchor, and asset link resolves', async () 
   }
   assert.deepEqual(errors, []);
 });
+
+test('every page names a share picture that is there, and that chats can show', async () => {
+  const files = (await walk(root)).filter((f) => f.pathname.endsWith('.html'));
+  for (const file of files) {
+    const html = await readFile(file, 'utf8');
+    if (!html.includes('og:title')) continue; // A redirect.
+    const address = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    assert.ok(address, `${file.pathname} has no share picture`);
+    const picture = await readFile(new URL(`.${new URL(address).pathname}`, root));
+    assert.equal(picture.toString('hex', 0, 3), 'ffd8ff', `${address} is not a JPEG`);
+    assert.ok(picture.length < 300_000, `${address} is too heavy for some chats`);
+  }
+});

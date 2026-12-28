@@ -15,6 +15,7 @@ test('illatio-web Cloudflare Worker resolves host-aware routes and static assets
     resolveAssetUrl('https://labs.illatio.dev/_astro/site.css').pathname,
     '/_astro/site.css',
   );
+  assert.equal(resolveAssetUrl('https://labs.illatio.dev/share.jpg').pathname, '/share.jpg');
 
   const res = await worker.fetch(new Request('https://labs.illatio.dev/'), { ASSETS: assets });
   assert.equal(await res.text(), 'served:/labs/');

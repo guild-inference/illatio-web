@@ -17,6 +17,8 @@ interface Props {
   tone?: 'dark' | 'light';
   current?: 'project' | 'engine' | 'docs' | 'models' | 'labs';
   noindex?: boolean;
+  /** The picture shown beside a link to the page: a file in public/. */
+  image?: string;
 }
 const {
   title,
@@ -27,6 +29,7 @@ const {
   tone = 'dark',
   current,
   noindex = false,
+  image = 'social.svg',
 } = Astro.props;
 const preview = import.meta.env.PUBLIC_DEPLOYMENT !== 'production';
 ---
@@ -45,7 +48,7 @@ const preview = import.meta.env.PUBLIC_DEPLOYMENT !== 'production';
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical(property, path)} />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content={canonical(property, 'social.svg')} />
+    <meta property="og:image" content={canonical(property, image)} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href={asset('favicon.svg')} type="image/svg+xml" />
     <noscript>
