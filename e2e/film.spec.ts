@@ -128,20 +128,19 @@ test('one section is on screen at a time, and every one gets its turn', async ({
 test('every sentence inside a section gets its turn too', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
-  const pieces = page.locator('[data-sc-copy]');
-  const missing: string[] = [];
-  for (const piece of await pieces.all()) {
+  for (const piece of await page.locator('[data-sc-copy]').all()) {
     await filmTo(page, middleOf((await piece.getAttribute('data-sc-window'))!));
-    await page.waitForTimeout(80);
-    const shown = await piece.evaluate((el) => {
-      let opacity = 1;
-      for (let e: Element | null = el; e; e = e.parentElement)
-        opacity *= Number(getComputedStyle(e).opacity);
-      return opacity;
-    });
-    if (shown < 0.99) missing.push(`${shown}: ${(await piece.innerText()).slice(0, 40)}`);
+    const shown = () =>
+      piece.evaluate((el) => {
+        let opacity = 1;
+        for (let e: Element | null = el; e; e = e.parentElement)
+          opacity *= Number(getComputedStyle(e).opacity);
+        return opacity;
+      });
+    await expect
+      .poll(shown, { message: (await piece.innerText()).slice(0, 40) })
+      .toBeGreaterThanOrEqual(0.99);
   }
-  expect(missing).toEqual([]);
 });
 
 test('every word lights ten experts and joins the trace', async ({ page }) => {
