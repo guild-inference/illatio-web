@@ -2,6 +2,7 @@
 
 1 Blender unit = 10 cm, so use MM and CM for real sizes. Z is up. No downloads, no stock models, no photo textures.
 """
+import ctypes
 import fcntl
 import math
 import os
@@ -18,6 +19,8 @@ CM = 0.1
 MM = 0.01
 # Frames, tests and drawn textures go here, outside the repository.
 WORK = os.environ.get("FILM_WORK", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "film-work"))
+# How many light paths the GPU follows at once. Left alone, Blender takes several GB for it; this is hardly slower.
+os.environ.setdefault("CYCLES_CONCURRENT_STATES_MAX", str(2**20))
 FONTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "node_modules/@fontsource-variable")
 
 # --------------------------------------------------------------------------------------------- scene
@@ -41,12 +44,10 @@ def reset():
     s.render.engine = "CYCLES"
     c = s.cycles
     c.device = os.environ.get("FILM_DEVICE", "GPU")
-    c.use_adaptive_sampling = True
-    c.adaptive_threshold = 0.03
-    c.samples = 96
-    c.use_denoising = True
-    c.denoiser = "OPENIMAGEDENOISE"
-    c.denoising_use_gpu = True
+    c.use_adaptive_sampling = False
+    c.use_auto_tile = False                                  # tiles go through the disk, which doubles the time of a 4K frame
+    c.use_denoising = False                                  # see denoise()
+    s.view_layers[0].cycles.denoising_store_passes = True
     c.max_bounces = 8
     c.diffuse_bounces = 3
     c.glossy_bounces = 4
@@ -59,7 +60,6 @@ def reset():
     s.render.use_persistent_data = True
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
-    s.render.image_settings.file_format = "PNG"
     _materials.clear()
     _meshes.clear()
     return s
@@ -444,19 +444,96 @@ def camera(loc, target, lens=50, fstop=None, focus=None, roll=0.0, name="cam"):
     return c
 
 
+_oidn = {}
+
+
+def denoise(color, albedo, normal):
+    """Takes the grain out of a frame with Open Image Denoise, the way Blender itself does it: first out of the two guides,
+    then out of the picture. Blender hands the library a 4K frame whole, and that takes 11 GB. Asked to do with less, it
+    works in overlapping tiles: 2 GB, just as fast, the same result."""
+    lib = ctypes.CDLL(None)                                  # Blender has loaded it already
+    size, pointer, name = ctypes.c_size_t, ctypes.c_void_p, ctypes.c_char_p
+    if not _oidn:
+        for f, back, *takes in (("NewDevice", pointer, ctypes.c_int), ("CommitDevice", None, pointer), ("GetDeviceError", ctypes.c_int, pointer, ctypes.POINTER(name)),
+                                ("NewBuffer", pointer, pointer, size), ("ReleaseBuffer", None, pointer), ("WriteBuffer", None, pointer, size, size, pointer),
+                                ("ReadBuffer", None, pointer, size, size, pointer), ("NewFilter", pointer, pointer, name), ("ReleaseFilter", None, pointer),
+                                ("SetFilterImage", None, pointer, name, pointer, ctypes.c_int, *[size] * 5), ("SetFilterBool", None, pointer, name, ctypes.c_bool),
+                                ("SetFilterInt", None, pointer, name, ctypes.c_int), ("CommitFilter", None, pointer), ("ExecuteFilter", None, pointer)):
+            _oidn[f] = getattr(lib, "oidn" + f)
+            _oidn[f].restype, _oidn[f].argtypes = back, takes
+        _oidn["device"] = _oidn["NewDevice"](0)
+        _oidn["CommitDevice"](_oidn["device"])
+    do, device = _oidn, _oidn["device"]
+    h, w, _ = color.shape
+    held = {}
+    for key, a in (("color", color), ("albedo", albedo), ("normal", normal)):
+        a = np.ascontiguousarray(a, np.float32)
+        held[key] = do["NewBuffer"](device, a.nbytes)
+        do["WriteBuffer"](held[key], 0, a.nbytes, a.ctypes.data)
+
+    def run(into, *of, **flags):
+        f = do["NewFilter"](device, b"RT")
+        for key in of:
+            do["SetFilterImage"](f, key.encode(), held[key], 3, w, h, 0, 0, 0)
+        do["SetFilterImage"](f, b"output", held[into], 3, w, h, 0, 0, 0)
+        for key, on in flags.items():
+            do["SetFilterBool"](f, key.encode(), on)
+        do["SetFilterInt"](f, b"quality", 6)
+        do["SetFilterInt"](f, b"maxMemoryMB", 500)
+        do["CommitFilter"](f)
+        do["ExecuteFilter"](f)
+        do["ReleaseFilter"](f)
+    run("albedo", "albedo")
+    run("normal", "normal")
+    run("color", "color", "albedo", "normal", hdr=True, cleanAux=True)
+    said = name()
+    if do["GetDeviceError"](device, ctypes.byref(said)):
+        raise RuntimeError(f"denoising failed: {said.value.decode()}")
+    out = np.empty((h, w, 3), np.float32)
+    do["ReadBuffer"](held["color"], 0, out.nbytes, out.ctypes.data)
+    for b in held.values():
+        do["ReleaseBuffer"](b)
+    return out
+
+
+def layer(path, name):
+    """One of the layers Blender has written into an EXR file, as an array."""
+    import OpenImageIO
+    for i in range(OpenImageIO.ImageBuf(path).nsubimages):
+        found = OpenImageIO.ImageBuf(path, i, 0)
+        if f".{name}." in found.spec().channelnames[0]:
+            return found.get_pixels(OpenImageIO.FLOAT)[..., :3]
+    raise KeyError(f"{path} has no {name}")
+
+
 def shoot(path, res=(1280, 720), samples=64):
-    """Renders the current camera. Only one render at a time, whoever asks."""
+    """Renders the current camera to a PNG with 16 bits a channel. Only one render at a time, whoever asks."""
     s = bpy.context.scene
     s.render.resolution_x, s.render.resolution_y = res
     s.render.resolution_percentage = 100
     s.cycles.samples = samples
-    s.render.filepath = path
     os.makedirs(os.path.dirname(path), exist_ok=True)
     os.makedirs(WORK, exist_ok=True)
+    raw, part = os.path.join(WORK, "raw.exr"), path[:-4] + ".part.png"
+    how = s.render.image_settings
     with open(os.path.join(WORK, "gpu.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         t = time.time()
+        how.media_type, how.file_format, how.color_depth, how.exr_codec = "MULTI_LAYER_IMAGE", "OPEN_EXR_MULTILAYER", "16", "NONE"
+        s.render.filepath = raw
         bpy.ops.render.render(write_still=True)
+        clean = denoise(*(layer(raw, name) for name in ("Combined", "Denoising Albedo", "Denoising Normal")))
+        # Blender's own colour management turns it into a picture. A frame is there whole or not at all: render skips
+        # what it finds on disk, and a frame cut off halfway would stay.
+        img = bpy.data.images.new("frame", clean.shape[1], clean.shape[0], alpha=False, float_buffer=True)
+        rgba = np.ones((*clean.shape[:2], 4), np.float32)
+        rgba[..., :3] = clean[::-1]
+        img.pixels.foreach_set(rgba.ravel())
+        how.media_type, how.file_format, how.color_mode, how.color_depth, how.compression = "IMAGE", "PNG", "RGB", "16", 5
+        img.save_render(part, scene=s)
+        bpy.data.images.remove(img)
+        os.replace(part, path)
+        os.remove(raw)
     print(f"SHOT {path} {res[0]}x{res[1]} {samples}spp {time.time() - t:.1f}s", flush=True)
 
 

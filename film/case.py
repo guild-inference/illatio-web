@@ -511,12 +511,11 @@ def pane(edge=False):
         tint = (0.90, 0.915, 0.91)
         setp(b, base=tint, rough=0.0, trans=1, ior=1.5)
         p = k.coords()
-        # a cloth was drawn over it in wide arcs, a hand touched it near the edge, and dust has settled since
+        # a cloth was drawn over it in wide arcs, and a hand touched it near the edge
         arc = k.vec("LENGTH", k.vec("ADD", k.vec("MULTIPLY", p, (1, 0, 1)), (1.7, 0, 3.6)), (0, 0, 0))
         wipe = k.noise(k.xyz(k.op("MULTIPLY", arc, 9), k.op("MULTIPLY", k.noise(k.vec("MULTIPLY", p, (0.5, 0.5, 0.5)), 2), 3), 0), 3, 0.6)
         cloud = k.noise(k.vec("MULTIPLY", p, (0.9, 0.9, 0.9)), 3, 0.6)
-        dust = k.noise(k.vec("MULTIPLY", p, (120, 120, 120)), 0)
-        film = k.op("ADD", k.op("MULTIPLY", k.step(wipe, 0.45, 0.75), k.step(cloud, 0.38, 0.68, 0.0, 0.0075)), k.op("ADD", k.step(dust, 0.74, 0.78, 0.0, 0.05), 0.0012))
+        film = k.op("ADD", k.op("MULTIPLY", k.step(wipe, 0.45, 0.75), k.step(cloud, 0.38, 0.68, 0.0, 0.0075)), 0.0012)
         haze, clear = n.new("ShaderNodeBsdfDiffuse"), n.new("ShaderNodeBsdfTransparent")
         haze.inputs[0].default_value = (0.8, 0.8, 0.78, 1)
         clear.inputs[0].default_value = (*tint, 1)

@@ -2,7 +2,8 @@
 
   Blender -b --factory-startup -P film.py -- look card:0.56 places:1     finished frames of single moments, u = 0..1 in a leg
   Blender -b --factory-startup -P film.py -- render in|out                every frame up to the chip, or away from it
-  add --phone for the portrait cut, --grey for fast workbench blocking
+  Blender -b --factory-startup -P film.py -- share                        the picture for links to the site
+  add --phone for the portrait cut, --scale 0.5 for a quick look, --grey for fast workbench blocking
   render ... --every 2 --from 1 --until 99                               only every second frame of the first hundred
 
 render skips frames that are already on disk, so it can be stopped and started again at any time; --fresh redraws them.
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *  # noqa: E402,F403
 
 # ------------------------------------------------------------------------------------------- timing
-SIZE = {False: (1920, 1080), True: (810, 1440)}              # the page crops the phone cut a little on taller screens
+SIZE = {False: (3840, 2160), True: (1440, 2560)}            # the page crops the phone cut a little on taller screens
 # How long each leg runs on the film's own clock. The page gives every leg its own share of the scroll: src/lib/legs.ts.
 # encode.sh has the legs as frame numbers.
 LEGS = {
@@ -424,6 +425,11 @@ def aim(points, away, lens, box, size):
     return at, at - back * d, lens
 
 
+def open_card():
+    """The corners of the space the card takes up when it hangs in the open, taken apart."""
+    return [local(CARD_OUT.x + i, CARD_OUT.y + j, CARD_OUT.z + k) for i in (-1.35, 1.35) for j in (-0.9, 0.9) for k in (-0.75, 2.35)]
+
+
 def cameras(phone=False):
     """leg -> function(u) -> (position, target, lens, point in focus, depth). One path runs up to the chip and one away from
     it, so speed never jumps. depth is the f-stop times the distance: held still, the background stays equally soft."""
@@ -433,7 +439,7 @@ def cameras(phone=False):
     silicon = [m @ Vector((i * GRID[0] / 2, j * GRID[1] / 2, GRID[2])) for i in (-1, 1) for j in (-1, 1)]
     if phone:                                                                 # the copy has the top of the frame
         tower = [local(i * 2.25, j * 1.1, k) for i in (-1, 1) for j in (-1, 1) for k in (0, 4.7)]
-        layers = [local(CARD_OUT.x + i, CARD_OUT.y + j, CARD_OUT.z + k) for i in (-1.35, 1.35) for j in (-0.9, 0.9) for k in (-0.75, 2.35)]
+        layers = open_card()
         parts = [local(i, -3.6, k) for i in (-1.5, 1.35) for k in (0.55, 3.75)]
         turned = lambda x, y, z: local(x, y, z) - local(0, 0, 0)  # noqa: E731
         wide = aim(tower, Vector((-3.4, -16, 4.0)), 40, (0.13, 0.42, 0.93, 0.80), SIZE[True])
@@ -527,6 +533,14 @@ def chip(cams, cut, size, samples):
         shoot(f"{WORK}/chip/{name}-{cut}.png", size, samples)
 
 
+def share(size, samples):
+    """The picture beside a link to the site: the card in the open on the right, the left free for the words of share.mjs."""
+    stage("card", 0.56)
+    at, to, lens = aim(open_card(), local(-2.2, -12.2, 4.9) - local(-1.55, -3.6, 2.35), 45, (0.505, 0.03, 0.975, 0.965), size)
+    aim_camera((at, to, lens, local(CARD_OUT.x, CARD_OUT.y, CARD_OUT.z + 0.6), 4.0))
+    shoot(f"{WORK}/share.png", size, samples)
+
+
 def measure(cams, cut, size):
     """Writes what the page has to know about the pictures: the corners of the silicon, and where the three parts are."""
     s = bpy.context.scene
@@ -574,6 +588,8 @@ if __name__ == "__main__":
     size = (int(w * k) // 2 * 2, int(h * k) // 2 * 2)
     if "chip" in args:
         chip(cams, "phone" if phone else "desk", size, option("--samples", 192))
+    if "share" in args:
+        share((int(2400 * k), int(1260 * k)), option("--samples", 192))
     if "measure" in args:
         measure(cams, "phone" if phone else "desk", size)
     if "time" in args:                                                        # what a frame costs, and what of that is samples
@@ -591,4 +607,4 @@ if __name__ == "__main__":
         for i, (leg, u) in list(enumerate(shot_list(run)))[first : last + 1 : step]:
             path = f"{WORK}/frames/{cut}/{run}_{i:04d}.png"
             if "--fresh" in args or not os.path.exists(path):
-                draw(cams, leg, u, path, size, option("--samples", 40))
+                draw(cams, leg, u, path, size, option("--samples", 32))
