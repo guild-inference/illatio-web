@@ -49,7 +49,9 @@ export default {
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'DENY');
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    if (targetUrl.pathname.startsWith('/_astro/')) {
+    // These names change with the content, so browsers can keep the files for good. But not a "not found": in the first
+    // seconds of a release some of the new files are not everywhere yet.
+    if (targetUrl.pathname.startsWith('/_astro/') && response.status < 400) {
       headers.set('Cache-Control', 'public, max-age=31536000, immutable');
     }
 

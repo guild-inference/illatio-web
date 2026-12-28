@@ -33,3 +33,16 @@ test('cloud.illatio.dev answers every path with a 301 to the Illatio section', a
   assert.equal(redirectFor('https://illatio.dev/'), null);
   assert.equal(redirectFor('https://labs.illatio.dev/'), null);
 });
+
+test('files with their content in their name are kept for good, but a missing one is not', async () => {
+  const kept = async (status, path = '/_astro/desk.1a2b3c.mp4') => {
+    const headers = { 'Cache-Control': 'public, max-age=0, must-revalidate' };
+    const ASSETS = { fetch: async () => new Response(null, { status, headers }) };
+    const res = await worker.fetch(new Request(`https://illatio.dev${path}`), { ASSETS });
+    return res.headers.get('Cache-Control').includes('immutable');
+  };
+  // 304 as well: what it says replaces what the browser had noted before.
+  for (const status of [200, 206, 304]) assert.equal(await kept(status), true, `${status}`);
+  assert.equal(await kept(404), false);
+  assert.equal(await kept(200, '/'), false);
+});
