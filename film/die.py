@@ -508,8 +508,20 @@ def spill_skin():
         info, path, geo = n.new("ShaderNodeObjectInfo"), n.new("ShaderNodeLightPath"), n.new("ShaderNodeNewGeometry")
         up = _math(n, l, "SUBTRACT", 1.0, sep.outputs[1])
         fall = _math(n, l, "ADD", _math(n, l, "MULTIPLY", _math(n, l, "POWER", up, 6.0), 2.4), _math(n, l, "MULTIPLY", up, 0.22))
-        # A cell is far too small to light a capacitor by rights. Things further off than its neighbours get more than their share.
+        # A cell is far too small to light a capacitor by rights. Things further off than its neighbours get more than their
+        # share, but only beside the silicon, which lies below the cell's foot. In the polish of the silicon itself that would
+        # be a row of orange smears under every lit cell.
         reach = _math(n, l, "MULTIPLY", _math(n, l, "SUBTRACT", path.outputs["Ray Length"], 1.2 * MM), 1 / (2.0 * MM), True)
+        way, goal, local, height = (n.new("ShaderNode" + t) for t in ("VectorMath", "VectorMath", "VectorTransform", "SeparateXYZ"))
+        way.operation = "SCALE"
+        l.new(geo.outputs["Incoming"], way.inputs[0])
+        l.new(path.outputs["Ray Length"], way.inputs["Scale"])
+        l.new(geo.outputs["Position"], goal.inputs[0])
+        l.new(way.outputs[0], goal.inputs[1])
+        local.vector_type, local.convert_from, local.convert_to = "POINT", "WORLD", "OBJECT"
+        l.new(goal.outputs[0], local.inputs[0])
+        l.new(local.outputs[0], height.inputs[0])
+        reach = _math(n, l, "MULTIPLY", reach, _math(n, l, "LESS_THAN", height.outputs[2], -0.05 * MM))
         fall = _math(n, l, "ADD", fall, _math(n, l, "MULTIPLY", reach, SPILL_FAR))
         direct = _math(n, l, "MAXIMUM", path.outputs["Is Camera Ray"], path.outputs["Is Transmission Ray"])
         seen = _math(n, l, "MULTIPLY", _math(n, l, "SUBTRACT", 1.0, direct), _math(n, l, "SUBTRACT", 1.0, geo.outputs["Backfacing"]))
