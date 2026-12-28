@@ -58,15 +58,14 @@ void main() {
       vec2 from = abs(at - id - 0.5) - 0.5;
       float reach = max(0.0, 1.0 - length(max(from, 0.0)));
       near += texture2D(cells, (id + 0.5) / vec2(32.0, 16.0)).r
-        * mix(0.16 * reach * reach, 1.0, 1.0 - smoothstep(-soft, soft, max(from.x, from.y)));
+        * mix(0.16 * pow(reach, 4.0), 1.0, 1.0 - smoothstep(-soft, soft, max(from.x, from.y)));
     }
     light = max(light, min(near, 1.0));
   }
-  // Light adds up in linear space. One lit cell among sleeping ones is a deeper orange than in the picture of all 512,
-  // where every cell is also lit by its neighbours.
+  // Light adds up in linear space. Faint light is a deeper orange than bright light, as in the renderer's own pictures.
   vec3 base = pow(texture2D(asleep, uv).rgb, vec3(2.2));
-  vec3 glow = max(pow(texture2D(lit, uv).rgb, vec3(2.2)) * mix(vec3(1.0, 0.8, 0.56), vec3(1.0), all) - base, 0.0);
-  gl_FragColor = vec4(pow(base + glow * light, vec3(1.0 / 2.2)), 1.0);
+  vec3 full = pow(texture2D(lit, uv).rgb, vec3(2.2)) * mix(vec3(1.25, 0.9, 0.7), vec3(1.0), light);
+  gl_FragColor = vec4(pow(base + max(full - base, 0.0) * light, vec3(1.0 / 2.2)), 1.0);
 }`;
 
 /** The projective map that takes the frame (0..1, y down) to cell coordinates, from where the silicon's corners are. */
