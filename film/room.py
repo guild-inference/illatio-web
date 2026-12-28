@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from kit import _bump, _coords, _meshes, _noise, _range
 
-TEX = os.path.join(WORK, "room", "textures")
+TEX = drawn_by(__file__)
 
 # ------------------------------------------------------------------------------------------ textures
 # Drawn once with numpy, then kept on disk.

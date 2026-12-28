@@ -11,7 +11,7 @@ import zlib
 import kit
 from kit import *
 
-ART = os.path.join(WORK, "card", "textures")
+ART = drawn_by(__file__)
 
 FRONT, BACK = 46.5, -5.5                # the closed card is 52 mm thick
 MID = 13.0                              # centre line of the cooler
@@ -1428,7 +1428,7 @@ def build_board(col, board):
     populate(t)
     for line in t.overlaps():
         print("CARD overlap:", line, flush=True)
-    key = zlib.crc32(repr((t.pads, t.yards, artwork.__code__.co_code, artwork.__code__.co_consts)).encode())
+    key = zlib.crc32(repr((t.pads, t.yards)).encode())
     path = os.path.join(ART, f"board_{key:08x}.png")
     if not os.path.exists(path):
         artwork(t, path)

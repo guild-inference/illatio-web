@@ -11,7 +11,7 @@ import struct
 import zlib
 
 HOME = os.path.join(WORK, "die")
-MAPS = os.path.join(HOME, "textures")
+MAPS = drawn_by(__file__)
 
 # ------------------------------------------------------------------------------------- small numpy tools
 
@@ -49,7 +49,7 @@ def cloud(rng, h, w, r):
 # ------------------------------------------------------------------------------- the floorplan of a cell
 T = 1024                        # pixels across one cell: about a micron each
 FILM_NM = 320.0
-GRAPHITE, BRONZE, STEEL = 0.03, 0.17, 0.565    # film codes, in parts of FILM_NM of oxide, seen at the macro camera's angle
+GRAPHITE, BRONZE, STEEL = 0.03, 0.17, 0.51    # film codes, in parts of FILM_NM of oxide, seen at the macro camera's angle
 HOT = 4.0                       # the strongest light a map can hold
 
 
@@ -67,7 +67,6 @@ class Plan:
         self.high, self.film, self.rough, self.tone = new(0.0), new(GRAPHITE), new(0.40), new(0.08)
         self.emit, self.metal = new(0.0), new(0.0)
         self.blocks = []        # (x0, y0, x1, y1, bottom, top, chamfer): pixels, and microns for the heights
-        self.core = (w / 2, h / 2)
 
     def put(self, x0, y0, x1, y1, **maps):
         s = np.s_[max(0, int(y0)):int(y1), max(0, int(x0)):int(x1)]
@@ -93,7 +92,7 @@ class Plan:
         r = self.r
         x0, y0, x1, y1 = (int(v) for v in (x0, y0, x1, y1))
         W, H = x1 - x0, y1 - y0
-        self.put(x0, y0, x1, y1, tone=0.50, film=film, rough=0.30, high=0.2, emit=0.01, metal=0.0)
+        self.put(x0, y0, x1, y1, tone=0.50, film=film, rough=0.30, high=0.2, emit=0.03, metal=0.0)
         self.block(x0, y0, x1, y1, bottom, top, 2.5)
         toe = 15 if H > 90 else 8
         X0, X1 = x0 + 4, x1 - 4
@@ -114,11 +113,11 @@ class Plan:
         self.high[s] = np.where(strap, 0.75, 0.25 + 0.3 * word) * np.where(cut, 0.5, 1)
         # Asleep nothing of this shows. Awake, light runs along the word lines, away from the drivers.
         n = h // 6 + 2
-        line = 0.03 + 0.85 * r.random(n) ** 5
-        line = np.where(r.random(n) < 0.07, 2.4, line)[yy // 6]
+        line = 0.10 + 0.95 * r.random(n) ** 3.5
+        line = np.where(r.random(n) < 0.05, 2.0, line)[yy // 6]
         away = (w - xx if side > 0 else xx) / 300.0
         bits = r.random((n, w // 19 + 2))[yy // 6, xx // 19]
-        self.emit[s] = np.where(strap | cut, 0.02, np.where(word, line * (0.25 + 0.75 * np.exp(-away)) * (0.45 + 0.55 * (bits > 0.35)), 0.015)) * heat
+        self.emit[s] = np.where(strap | cut, 0.02, np.where(word, line * (0.25 + 0.75 * np.exp(-away)) * (0.5 + 0.5 * (bits > 0.35)), 0.07)) * heat
         if W > 110:                                             # word-line drivers
             c = int(X0 + w * split)
             q = np.s_[Y0:Y1, c - 5:c + 5]
@@ -149,7 +148,7 @@ class Plan:
         rail = gate < 0
         g = np.where(rail, 0.0, gate)
         self.tone[s] = np.where(rail, tone * 1.2, tone * (0.40 + 1.15 * g ** 2)) * (0.45 + 1.1 * crowd)
-        self.film[s] = STEEL - 0.03 + 0.05 * tint
+        self.film[s] = STEEL - 0.045 + 0.09 * tint
         self.rough[s] = 0.32 + 0.14 * g
         self.high[s] = np.where(rail, 0.35, 0.55 * g)
         self.metal[s] = 0
@@ -173,7 +172,7 @@ class Plan:
                 u0, v0, u1, v1 = int(x0 + i * px + 3), int(y0 + j * py + 3), int(x0 + (i + 1) * px - 3), int(y0 + (j + 1) * py - 3)
                 on = 0.15 + 1.0 * r.random() ** 2
                 self.put(u0, v0, u1, v1, tone=0.34 + 0.05 * r.random(), film=STEEL - 0.03 + 0.03 * r.random(), rough=0.27, high=0.5, emit=0.05)
-                self.block(u0, v0, u1, v1, bottom, top, 0)
+                self.block(u0, v0, u1, v1, bottom, top, 1.5)
                 um, vm = (u0 + u1) // 2, (v0 + v1) // 2
                 self.put(u0 + 4, v0 + 4, um - 2, v1 - 4, tone=0.22, film=BRONZE, high=0.35, emit=on * 0.5)
                 for v in range(v0 + 5, v1 - 5, 5):
@@ -182,10 +181,8 @@ class Plan:
 
     def maps(self):
         """Two RGBA images: relief, film, roughness, tone; and light, scattered light, bare metal, cover."""
-        yy, xx = np.mgrid[:self.h, :self.w]
-        light = self.emit * (0.28 + 1.0 * np.exp(-((xx - self.core[0]) ** 2 + (yy - self.core[1]) ** 2) / 360.0 ** 2))
-        soft = 0.55 * blur(light, 8) + 0.45 * blur(light, 32)
-        return np.dstack([self.high, self.film, self.rough, self.tone]), np.dstack([encode(light), encode(soft), self.metal, blur(self.metal, 1)])
+        soft = 0.55 * blur(self.emit, 8) + 0.45 * blur(self.emit, 32)
+        return np.dstack([self.high, self.film, self.rough, self.tone]), np.dstack([encode(self.emit), encode(soft), self.metal, blur(self.metal, 1)])
 
 
 def cell_plan(seed):
@@ -194,7 +191,7 @@ def cell_plan(seed):
     p = Plan(seed)
     r = p.r
     j = lambda a: int(r.integers(-a, a + 1))
-    p.moat(0, 0, T, T, 0.55)
+    p.moat(0, 0, T, T, 0.30)
     end, bus = T - 14, 116
     ax, ay = 560 + j(12), 420 + j(14)               # lower right corner of the big memory
     bx = ax + 70
@@ -205,26 +202,26 @@ def cell_plan(seed):
     # Big memory: two columns of four macros, stacked in mirrored pairs that share a channel.
     mid = 14 + (ax - 14) * 0.5
     tall = (end - ay) / 4
-    p.moat(9, ay - 6, ax + 6, end + 5, 1.1)
+    p.moat(9, ay - 6, ax + 6, end + 5, 0.55)
     for k in range(4):
         lo, hi = ay + k * tall + (7 if k == 2 else 2), ay + (k + 1) * tall - (7 if k == 1 else 2)
         for u, v in ((14, mid - 4), (mid + 4, ax)):
             p.bank(u, lo, v, hi, 5, 13, 1, tone=0.40 + 0.015 * j(2), film=BRONZE + 0.004 * j(3), foot="low" if k % 2 else "high", split=0.5 + 0.0 * k)
 
     # Spine: drivers, two rails with the light between them, drivers.
-    p.moat(ax + 6, ay - 6, bx - 5, end + 5, 1.6)
+    p.moat(ax + 6, ay - 6, bx - 5, end + 5, 1.0)
     for k, y in enumerate(range(ay + 2, end - 9, 14)):
         for u, v in ((ax + 9, ax + 24), (bx - 24, bx - 9)):
             p.put(u, y, v, y + 9, tone=0.40, film=STEEL, rough=0.28, high=0.6, emit=0.04)
             if k % 2 == 0:
-                p.block(u, y, v, y + 9, 5, 12, 0)
+                p.block(u, y, v, y + 9, 5, 12, 1.5)
     p.put(ax + 32, ay, bx - 32, end, emit=3.4)
     for u in (ax + 27, bx - 32):
         p.bar(u, ay - 4, u + 5, end, 5, 15)
 
     # Small memory and its tags.
     cut = end - 88
-    p.moat(bx - 5, by - 6, end + 5, end + 5, 1.0)
+    p.moat(bx - 5, by - 6, end + 5, end + 5, 0.55)
     rows = np.linspace(by, end, 3)
     for k in range(2):
         p.bank(bx, rows[k] + 2, cut - 4, rows[k + 1] - 2, 5, 13, -1, tone=0.36, film=BRONZE - 0.035, foot="low" if k else "high", split=0.42)
@@ -258,14 +255,11 @@ def cell_plan(seed):
         rank(ax - 180, ay - 70, 56, 48, 4, 1, BRONZE - 0.02, 0.32)
         rank(end - 170, bus + 18, 80, 60, 2, 2, STEEL - 0.03, 0.31)
 
-    p.core = (ax + 35, ay + 40)
-
     # The bus: two broad rails, thin lines between them, broken by repeaters. Light stands in the gaps.
-    p.moat(0, 8, T, bus + 6, 0.40)
-    p.put(0, 53, T, 65, emit=3.4)
+    p.moat(0, 8, T, bus + 6, 1.5)
     p.bar(0, 16, T, 28, 5, 16, tone=0.55)
     p.bar(0, 94, T, 108, 5, 16, tone=0.55)
-    for k, y in enumerate((36, 47, 66, 77)):
+    for k, y in enumerate((40, 51, 62, 73)):
         x = 0
         while x < T:
             n = int(r.integers(150, 420))

@@ -4,6 +4,7 @@
 """
 import ctypes
 import fcntl
+import hashlib
 import math
 import os
 import random
@@ -22,6 +23,12 @@ WORK = os.environ.get("FILM_WORK", os.path.join(os.path.dirname(os.path.dirname(
 # How many light paths the GPU follows at once. Left alone, Blender takes several GB for it; this is hardly slower.
 os.environ.setdefault("CYCLES_CONCURRENT_STATES_MAX", str(2**20))
 FONTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "node_modules/@fontsource-variable")
+
+
+def drawn_by(module):
+    """Where a module keeps the textures it draws. The folder goes by its code: what older code drew is never taken for new."""
+    with open(module, "rb") as code:
+        return os.path.join(WORK, os.path.basename(module)[:-3], "textures", hashlib.md5(code.read()).hexdigest()[:8])
 
 # --------------------------------------------------------------------------------------------- scene
 
