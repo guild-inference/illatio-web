@@ -98,7 +98,11 @@ function chooseCut() {
     recut(clip);
   }
 }
-for (const clip of clips)
+for (const clip of clips) {
+  // Safari often shows nothing of a loaded clip until its second frame is due, so the still shines through: broad daylight,
+  // where the night should end. If it has to report every frame, it shows every frame.
+  const report = () => clip.video.requestVideoFrameCallback?.(report);
+  report();
   clip.video.addEventListener('loadedmetadata', () => {
     const head = engine.instances[0]?.clips.find((c) => c.el === clip.video);
     if (head) {
@@ -107,6 +111,7 @@ for (const clip of clips)
     }
     recut(clip);
   });
+}
 chooseCut();
 
 // A window narrower than the film crops its sides. On the desk it keeps the middle, which leaves the copy its wall; from
