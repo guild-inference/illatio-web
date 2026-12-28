@@ -60,6 +60,40 @@ test('scrolling plays the film, one leg at a time, and only fetches what is near
   await expect.poll(() => played('morning')).toBeCloseTo(1 / weightOf('morning'), 1);
 });
 
+/** Notes which clips are asked for, and keeps the first one waiting until arrive() is called. */
+async function holdFirstClip(page: Page) {
+  const asked: string[] = [];
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route(/-desk\.[^/]*mp4/, async (r) => {
+    asked.push(/\/([a-z]+)-desk\./.exec(r.request().url())![1]);
+    if (asked.length === 1) await held;
+    await r.continue();
+  });
+  return { asked, arrive };
+}
+
+test('the clip on screen comes first, and the next one when it is in', async ({ page }) => {
+  await needsClips(page);
+  const { asked, arrive } = await holdFirstClip(page);
+  await page.goto('/');
+  await expect.poll(() => asked).toEqual(['desk']);
+  await page.waitForTimeout(400);
+  expect(asked).toEqual(['desk']);
+  arrive();
+  await expect.poll(() => asked).toEqual(['desk', 'open']);
+});
+
+test('whoever scrolls on does not have to wait for the first clip', async ({ page }) => {
+  await needsClips(page);
+  const { asked, arrive } = await holdFirstClip(page);
+  await page.goto('/');
+  await expect.poll(() => asked).toEqual(['desk']);
+  await filmTo(page, startOf('card') + 1);
+  await expect.poll(() => asked).toContain('card');
+  arrive();
+});
+
 test('one section is on screen at a time, and every one gets its turn', async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
@@ -361,6 +395,142 @@ test('an upright window gets the upright cut', async ({ page }) => {
     .poll(() => video.evaluate((v: HTMLVideoElement) => v.videoHeight > v.videoWidth))
     .toBe(true);
 });
+
+test.describe('on a sharp screen', () => {
+  test.use({ viewport: { width: 1440, height: 810 }, deviceScaleFactor: 2 });
+  /** What the browser says about itself. The light clips stand in for the 4K ones, which not every Chromium can play. */
+  const visitor = async (page: Page, { decodes4K = true, saveData = false, fine = 'light' }) => {
+    await page.addInitScript(
+      ([able, saveData]) => {
+        navigator.mediaCapabilities.decodingInfo = async () =>
+          ({
+            supported: able,
+            smooth: able,
+            powerEfficient: able,
+          }) as MediaCapabilitiesDecodingInfo;
+        const connection = { saveData, effectiveType: '4g' };
+        Object.defineProperty(navigator, 'connection', { value: connection });
+      },
+      [decodes4K, saveData],
+    );
+    await page.route(/-fine\.[^/]*mp4/, (r) => {
+      const name = /\/(\w+-\w+)-fine/.exec(r.request().url())![1];
+      if (fine === 'broken') return r.fulfill({ body: 'not a film', contentType: 'video/mp4' });
+      return r.fulfill({ path: `src/assets/film/${name}.mp4`, contentType: 'video/mp4' });
+    });
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      const [, name, kind] = /\/([a-z-]+)\.[^/]*(mp4|webp)$/.exec(r.url()) ?? [];
+      if (name) asked.push(`${name}.${kind}`);
+    });
+    return asked;
+  };
+  const ready = (page: Page, leg: string) =>
+    expect
+      .poll(() =>
+        page
+          .locator(`[data-leg="${leg}"] video`)
+          .evaluate((v: HTMLVideoElement) => (v.error ? -1 : v.readyState)),
+      )
+      .toBeGreaterThan(1);
+
+  test('the film comes in 4K where the machine decodes it with ease', async ({ page }) => {
+    await needsClips(page);
+    const asked = await visitor(page, {});
+    await page.goto('/');
+    await ready(page, 'desk');
+    await filmTo(page, startOf('chip') + 1);
+    await expect(page.locator('[data-leg="chip"]')).toHaveAttribute('data-lit', '');
+    await filmTo(page, startOf('morning') + 1);
+    await ready(page, 'morning');
+    const clips = asked.filter((name) => name.endsWith('.mp4'));
+    expect(clips.length).toBeGreaterThan(3);
+    expect(clips.filter((name) => !name.endsWith('-desk-fine.mp4'))).toEqual([]);
+    expect(asked).toContain('chip-lit-desk-fine.webp');
+    expect(asked).not.toContain('chip-lit-desk.webp');
+  });
+
+  for (const [why, visit] of [
+    ['the machine cannot decode 4K with ease', { decodes4K: false }],
+    ['the visitor is saving data', { saveData: true }],
+  ] as const)
+    test(`the film comes in the light size when ${why}`, async ({ page }) => {
+      await needsClips(page);
+      const asked = await visitor(page, visit);
+      await page.goto('/');
+      await ready(page, 'desk');
+      expect(asked).toContain('open-desk.mp4');
+      expect(asked.filter((name) => name.endsWith('-fine.mp4'))).toEqual([]);
+    });
+
+  test('on a slow line the legs to come arrive in the light size', async ({ page }) => {
+    await needsClips(page);
+    const asked = await visitor(page, {});
+    await page.addInitScript(() => {
+      performance.getEntriesByName = () =>
+        [
+          { encodedBodySize: 3e6, responseStart: 0, responseEnd: 9000 },
+        ] as unknown as PerformanceEntryList;
+    });
+    await page.goto('/');
+    await ready(page, 'desk');
+    await filmTo(page, startOf('places') + 1);
+    await ready(page, 'places');
+    expect(asked).toContain('places-desk.mp4');
+    expect(asked).not.toContain('places-desk-fine.mp4');
+  });
+
+  test('with reduced motion the stills come in 4K', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const asked = await visitor(page, {});
+    await page.goto('/');
+    for (const { name, calm } of LEGS) {
+      await filmTo(page, startOf(name) + 0.3);
+      const picture = page.locator(`[data-leg="${name}"] img`);
+      await expect
+        .poll(() => picture.evaluate((i: HTMLImageElement) => (i.naturalWidth ? i.currentSrc : '')))
+        .toContain(`/${calm}-desk-fine.`);
+    }
+    expect(asked.filter((name) => name.endsWith('.mp4'))).toEqual([]);
+  });
+
+  test('a clip the machine cannot play after all is replaced by the light one', async ({
+    page,
+  }) => {
+    await needsClips(page);
+    const asked = await visitor(page, { fine: 'broken' });
+    await page.goto('/');
+    await ready(page, 'desk');
+    expect(asked).toContain('desk-desk-fine.mp4');
+    await filmTo(page, 0.6);
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-leg="desk"] video')
+          .evaluate((v: HTMLVideoElement) => v.currentTime / v.duration),
+      )
+      .toBeCloseTo(0.5, 1);
+    await filmTo(page, startOf('morning') + 1);
+    await ready(page, 'morning');
+    expect(asked).not.toContain('morning-desk-fine.mp4');
+  });
+});
+
+for (const [cut, viewport, deviceScaleFactor] of [
+  ['desk', { width: 1440, height: 810 }, 2],
+  ['phone', { width: 390, height: 844 }, 3],
+] as const)
+  test.describe(`the first picture, ${cut} cut`, () => {
+    test.use({ viewport, deviceScaleFactor });
+    test('comes in the fine size on a sharp screen', async ({ page }) => {
+      await page.goto('/');
+      await expect
+        .poll(() =>
+          page.locator('[data-leg="desk"] img').evaluate((i: HTMLImageElement) => i.currentSrc),
+        )
+        .toContain(`/desk-${cut}-fine.`);
+    });
+  });
 
 /** Whether the middle of an element is really on screen, with nothing over it. */
 const uncovered = (page: Page, name: string) =>

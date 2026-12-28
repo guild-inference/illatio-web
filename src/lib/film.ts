@@ -14,16 +14,25 @@ export const PLAIN = [
   '(max-width: 18em)',
 ].join(', ');
 export type Cut = 'desk' | 'phone';
+/**
+ * Every cut comes in two sizes. The fine one is 4K, and 1440 by 2560 for the upright cut: all the pixels a phone has.
+ * src/scripts/stage.ts decides who gets it.
+ */
+export const FRAME = {
+  desk: { light: [1920, 1080], fine: [3840, 2160] },
+  phone: { light: [810, 1440], fine: [1440, 2560] },
+} as const;
 
 const files = import.meta.glob<string>('../assets/film/*.{mp4,webp}', {
   query: '?url',
   import: 'default',
   eager: true,
 });
-const file = (path: string) => {
+const file = (name: string, cut: Cut, fine: boolean, kind: string) => {
+  const path = `${name}-${cut}${fine ? '-fine' : ''}.${kind}`;
   const url = files[`../assets/film/${path}`];
   if (!url) throw new Error(`The film has no ${path}. See film/README.md.`);
   return url;
 };
-export const clip = (name: string, cut: Cut) => file(`${name}-${cut}.mp4`);
-export const still = (name: string, cut: Cut) => file(`${name}-${cut}.webp`);
+export const clip = (name: string, cut: Cut, fine = false) => file(name, cut, fine, 'mp4');
+export const still = (name: string, cut: Cut, fine = false) => file(name, cut, fine, 'webp');

@@ -4,8 +4,8 @@
 // each pixel lies on the silicon, asks how much light reaches it from the cells around it, and mixes the pictures by that
 // much. Everything a lit cell does to its surroundings is therefore the renderer's own work.
 import geometry from '../assets/film/geometry.json';
-import { PORTRAIT, still, type Cut } from '../lib/film';
-import { plain } from './stage';
+import { FRAME, PORTRAIT, still, type Cut } from '../lib/film';
+import { inFine, plain } from './stage';
 
 const COLS = 32;
 const ROWS = 16;
@@ -89,8 +89,8 @@ function frameToCells(corners: number[][]): Float32Array {
 }
 
 /** A picture, decoded away from the main thread. */
-async function picture(name: string, cut: Cut): Promise<ImageBitmap> {
-  const response = await fetch(still(name, cut));
+async function picture(name: string, cut: Cut, fine: boolean): Promise<ImageBitmap> {
+  const response = await fetch(still(name, cut, fine));
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return createImageBitmap(await response.blob(), { colorSpaceConversion: 'none' });
 }
@@ -157,7 +157,10 @@ export function mountChip(
     ready = false;
     leg.toggleAttribute('data-lit', false); // The still of the new cut stands in.
     try {
-      const pictures = await Promise.all([picture('chip', wanted), picture('chip-lit', wanted)]);
+      const fine = inFine() && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= FRAME[wanted].fine[0];
+      const pictures = await Promise.all(
+        ['chip', 'chip-lit'].map((name) => picture(name, wanted, fine)),
+      );
       // One picture per frame: handing one over takes a few milliseconds.
       for (const [i, image] of pictures.entries()) {
         await nextFrame();

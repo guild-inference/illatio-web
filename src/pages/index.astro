@@ -6,7 +6,7 @@ import '../styles/home.css';
 import flat from '../styles/home-flat.css?url';
 import display from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import geometry from '../assets/film/geometry.json';
-import { PLAIN, clip } from '../lib/film';
+import { PLAIN } from '../lib/film';
 import { LEGS, LIGHT, TRACK, between, startOf } from '../lib/legs';
 import { link } from '../lib/links';
 import { route } from '../scripts/router';
@@ -57,14 +57,7 @@ const [dark, lastWord] = [chip + LIGHT.dark, chip + LIGHT.words[sentence.length 
               {name === 'chip' ? (
                 <canvas data-chip />
               ) : (
-                <video
-                  muted
-                  playsinline
-                  preload="none"
-                  tabindex="-1"
-                  data-sc-src={clip(name, 'desk')}
-                  data-sc-src-mobile={clip(name, 'phone')}
-                />
+                <video muted playsinline preload="none" tabindex="-1" />
               )}
             </div>
           ))

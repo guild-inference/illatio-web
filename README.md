@@ -44,13 +44,24 @@ The routing on the home page hashes each word to choose experts; it shows the 10
 
 A desk at night with a PC on it. Scrolling takes the machine apart down to the bare chip, shows the three places Guild can put experts, puts everything back and lets the morning in. It was modelled in Python and path-traced in Blender for this page; the scripts and how to render it again are in [`film/`](film/README.md). No stock models, no photographs, no generated video, and no new dependency.
 
-It weighs 23 MB in the repository. A visitor with a wide window loads 3.5 MB before scrolling and 14.6 MB by the end of the page; on a phone it is 1.9 and 8.6 MB.
-
 - scrollcraft's worldflight mode plays it: one fixed stage, one clip per leg, copy cued over it. `src/lib/legs.ts` holds how much scroll each leg owns. There is no second scroll system.
-- There are two cuts, wide and upright. The shape of the window chooses (`PORTRAIT` in `src/lib/film.ts`). A clip is fetched when its leg is near.
+- There are two cuts, wide and upright. The shape of the window chooses (`PORTRAIT` in `src/lib/film.ts`).
+- Every clip comes in two sizes. The fine one has all the pixels of the render, 3840 by 2160 or 1440 by 2560 upright, as 10-bit HEVC. The light one is 1920 by 1080 or 810 by 1440, as H.264, which plays everywhere. `src/scripts/stage.ts` gives the fine one to windows that have the pixels for it, on machines that decode it in hardware. With data saving, on a slow line, or after a clip that would not play, the light one follows.
+- The clip on screen is fetched first, by itself. The others follow, each when its leg is near.
 - The chip is a still. `src/scripts/chip.ts` lights its 512 cells with one WebGL triangle and two path-traced pictures of the same frame (every cell asleep, every cell lit), so a typed word lights its own ten. It draws only while a cell is changing.
 - `src/assets/film/geometry.json` says where the silicon and the three parts are in each cut. It is measured by `film/film.py`, never by eye.
 - Fallbacks: with reduced motion the stills cross-fade and the 2D field stands in for the chip; without WebGL only the chip falls back; without JavaScript, or in a window too short for copy over a picture (`PLAIN` in `src/lib/film.ts`), `home-flat.css` turns the page into ordinary sections with stills and the 2D field.
+
+What a visitor loads, everything included:
+
+| Window         | Before scrolling | By the end of the page |
+| -------------- | ---------------- | ---------------------- |
+| Wide, 4K       | 9.0 MB           | 43.1 MB                |
+| Wide, light    | 3.6 MB           | 15.5 MB                |
+| Upright, fine  | 3.7 MB           | 17.9 MB                |
+| Upright, light | 2.1 MB           | 9.4 MB                 |
+
+The film weighs 87 MB in the repository.
 
 Production links preserve the six-domain hierarchy. Previews use real paths and cross-link to the sibling preview. `PUBLIC_DEPLOYMENT=production` enables canonical production navigation; default development links use ports 4173/4174. `PUBLIC_GUILD_URL` overrides the other repository's preview origin.
 

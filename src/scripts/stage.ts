@@ -1,6 +1,6 @@
 // The film's stage: which cut a window gets, where the reader is in the film, and keeping both right when the window
 // changes. The engine plays the clips and fades the copy; nothing here runs while the page is still.
-import { PLAIN, PORTRAIT } from '../lib/film';
+import { FRAME, PLAIN, PORTRAIT, clip as clipOf } from '../lib/film';
 import { LEGS, TRACK, startOf, weightOf, type Leg } from '../lib/legs';
 import { reduceMotion } from './engine';
 
@@ -15,7 +15,7 @@ interface Playhead {
   primed?: boolean;
 }
 const engine = window.ScrollCraft as unknown as {
-  instances: { layout(): void; clips: Playhead[] }[];
+  instances: { layout(): void; read(): void; clips: Playhead[] }[];
 };
 // The engine also writes its place on <html>. Nobody reads it there, and every write restyles the whole page.
 const page = document.documentElement.style;
@@ -52,24 +52,53 @@ export function onMove(fn: () => void) {
 /* --------------------------------------------------------------- the cuts -- */
 interface Clip {
   video: HTMLVideoElement;
-  wide: string;
-  tall: string;
+  leg: string;
   wanted: string;
   fetching: string;
+  failed?: boolean;
 }
 const clips = [...film.querySelectorAll('video')].map((video): Clip => ({
   video,
-  wide: video.dataset.scSrc!,
-  tall: video.dataset.scSrcMobile!,
+  leg: video.closest<HTMLElement>('[data-leg]')!.dataset.leg!,
   wanted: '',
   fetching: '',
 }));
 
-/** Replaces a clip that arrived in the wrong shape. Its still stands underneath until the right one is in. */
-async function recut(clip: Clip) {
+/** Whether this visitor gets the film in 4K. No clip is fetched before that is known. */
+let fine: boolean | null = null;
+export const inFine = () => fine === true;
+/** The clip on screen comes first, by itself: that is soonest, and shows how fast the line is before the others are asked for. */
+let first = true;
+
+/** 4K is for windows with the pixels to show it, on machines that decode it without effort. */
+async function wants4K(): Promise<boolean> {
+  const { connection: line } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  if (line?.saveData || (line?.effectiveType ?? '4g') !== '4g') return false;
+  const { light, fine } = FRAME[fits(PORTRAIT) ? 'phone' : 'desk'];
+  // The film covers the window, so it can be wider than the window is.
+  const across = Math.max(innerWidth, (innerHeight * light[0]) / light[1]) * devicePixelRatio;
+  if (across < 1.2 * light[0]) return false;
+  const asked = navigator.mediaCapabilities?.decodingInfo({
+    type: 'file',
+    video: {
+      contentType: 'video/mp4; codecs="hvc1.2.4.L153.B0"',
+      width: fine[0],
+      height: fine[1],
+      bitrate: 4e7,
+      framerate: 60,
+    },
+  });
+  const tooLate = new Promise<undefined>((done) => setTimeout(done, 1000));
+  const able = await Promise.race([asked?.catch(() => undefined), tooLate]);
+  return Boolean(able?.smooth && able.powerEfficient);
+}
+
+/** Puts another file into a clip. The still stands underneath until it is in. */
+async function replace(clip: Clip) {
   const { video, wanted } = clip;
-  const { videoWidth: w, videoHeight: h } = video;
-  if (!wanted || !w || h > w === fits(PORTRAIT) || clip.fetching === wanted) return;
+  if (!wanted || clip.fetching === wanted) return;
   clip.fetching = wanted;
   try {
     const response = await fetch(wanted);
@@ -85,18 +114,49 @@ async function recut(clip: Clip) {
     if (clip.fetching === wanted) clip.fetching = '';
   }
 }
+/** Replaces a clip that arrived in the wrong shape. One in the wrong size may stay. */
+function recut(clip: Clip) {
+  const { videoWidth: w, videoHeight: h } = clip.video;
+  if (w && h && h > w !== fits(PORTRAIT)) replace(clip);
+}
 
 /**
  * The engine offers the phone clip to every touch screen. Ours is upright, so the shape of the window decides instead.
  * It fetches nothing for an empty address.
  */
 function chooseCut() {
-  const [none, tall] = [fits(PLAIN), fits(PORTRAIT)];
+  const none = fine === null || fits(PLAIN);
+  const cut = fits(PORTRAIT) ? 'phone' : 'desk';
+  const alone = first && clips.find((c) => c.leg === legAt()[0]);
   for (const clip of clips) {
-    clip.wanted = none ? '' : tall ? clip.tall : clip.wide;
+    clip.wanted = none || (alone && alone !== clip) ? '' : clipOf(clip.leg, cut, inFine());
     clip.video.dataset.scSrc = clip.video.dataset.scSrcMobile = clip.wanted;
     recut(clip);
   }
+}
+/** Tells the engine, which looks for clips to fetch whenever it reads the scroll. */
+function ask() {
+  chooseCut();
+  engine.instances[0]?.read();
+}
+function askForTheRest() {
+  if (!first) return;
+  first = false;
+  ask();
+}
+/** The legs to come are fetched in the light size. */
+function goLight() {
+  fine = false;
+  chooseCut();
+}
+/** What fetching a clip took says how fast the line is. A leg has up to 12 MB in 4K, so a slow one would come too late. */
+function timeTheLine(address: string) {
+  const [load] = performance.getEntriesByName(
+    new URL(address, location.href).href,
+  ) as PerformanceResourceTiming[];
+  if (!load) return;
+  const megabits = (load.encodedBodySize * 8) / 1000 / (load.responseEnd - load.responseStart);
+  if (megabits < 20) goLight();
 }
 for (const clip of clips) {
   // Safari often shows nothing of a loaded clip until its second frame is due, so the still shines through: broad daylight,
@@ -109,10 +169,27 @@ for (const clip of clips) {
       head.cur = head.target; // A clip that comes late starts where the reader is, and does not run there first.
       head.primed = false; // iOS paints nothing of a clip that has never played, so a swapped one has to start over.
     }
+    if (fine) timeTheLine(clip.wanted);
     recut(clip);
+    askForTheRest();
+  });
+  clip.video.addEventListener('error', () => {
+    // The browser said that it can play this, and then it could not. The light size plays everywhere.
+    if (clip.failed) return;
+    clip.failed = true;
+    goLight();
+    askForTheRest();
+    replace(clip);
   });
 }
-chooseCut();
+if (!reduceMotion)
+  wants4K().then((yes) => {
+    fine = yes;
+    const [start] = legAt();
+    ask();
+    // Whoever is off to another leg before the first clip is in wants that one now.
+    onMove(() => legAt()[0] !== start && askForTheRest());
+  });
 
 // A window narrower than the film crops its sides. On the desk it keeps the middle, which leaves the copy its wall; from
 // the chip to the three parts it keeps the right, where every one of the 512 cells has to stay in the picture. With

@@ -37,7 +37,7 @@ test('every clip has the frames its leg has in film.py', async () => {
     assert.equal(Number(first), next[run], `${name} starts where the leg before it ends`);
     assert.equal(last - first, length[name], name);
     next[run] = Number(last);
-    for (const cut of ['desk', 'phone']) {
+    for (const cut of ['desk', 'desk-fine', 'phone', 'phone-fine']) {
       const file = await readFile(
         new URL(`../src/assets/film/${name}-${cut}.mp4`, import.meta.url),
       );
@@ -84,5 +84,5 @@ test('nothing in the film folder is there for nothing', async () => {
   for (const [, , picture] of legs.matchAll(/(poster|calm): '(\w+)'/g)) used.add(`${picture}.webp`);
   for (const picture of ['chip', 'chip-lit']) used.add(`${picture}.webp`);
   for (const file of await readdir(new URL('../src/assets/film/', import.meta.url)))
-    assert.ok(used.has(file.replace(/-(desk|phone)\./, '.')), `${file} is used by no page`);
+    assert.ok(used.has(file.replace(/-(desk|phone)(-fine)?\./, '.')), `${file} is used by no page`);
 });

@@ -1,6 +1,6 @@
 ---
 // One frame of the film, in the cut that fits the window: wide, or upright for phones.
-import { PORTRAIT, still } from '../lib/film';
+import { FRAME, PORTRAIT, still, type Cut } from '../lib/film';
 interface Props {
   name: string;
   class?: string;
@@ -11,25 +11,42 @@ interface Props {
 const { name, class: className = 'film__still', eager = false, calm } = Astro.props;
 const loading = eager ? 'eager' : 'lazy';
 const CALM = '(prefers-reduced-motion: reduce)';
+// The first picture and the calm ones are there to be looked at, so sharp screens get them in 4K. The others only stand in
+// until their clip has arrived. The film covers the window, so it can be wider than the window is.
+const sizes = { desk: 'max(100vw, 177.8vh)', phone: 'max(100vw, 56.3vh)' };
+const both = (frame: string, cut: Cut) =>
+  `${still(frame, cut)} ${FRAME[cut].light[0]}w, ${still(frame, cut, true)} ${FRAME[cut].fine[0]}w`;
 ---
 
 <picture class={className}>
   {
     calm && (
       <>
-        <source media={`${CALM} and ${PORTRAIT}`} srcset={still(calm, 'phone')} />
-        <source media={CALM} srcset={still(calm, 'desk')} />
+        <source
+          media={`${CALM} and ${PORTRAIT}`}
+          srcset={both(calm, 'phone')}
+          sizes={sizes.phone}
+        />
+        <source media={CALM} srcset={both(calm, 'desk')} sizes={sizes.desk} />
       </>
     )
   }
-  <source media={PORTRAIT} srcset={still(name, 'phone')} width="810" height="1440" />
+  <source
+    media={PORTRAIT}
+    srcset={eager ? both(name, 'phone') : still(name, 'phone')}
+    sizes={eager ? sizes.phone : undefined}
+    width={FRAME.phone.light[0]}
+    height={FRAME.phone.light[1]}
+  />
   <img
     src={still(name, 'desk')}
-    width="1920"
-    height="1080"
+    srcset={eager ? both(name, 'desk') : undefined}
+    sizes={eager ? sizes.desk : undefined}
+    width={FRAME.desk.light[0]}
+    height={FRAME.desk.light[1]}
     alt=""
     decoding="async"
-    loading={loading}
+    {loading}
     fetchpriority={eager ? 'high' : undefined}
   />
 </picture>
